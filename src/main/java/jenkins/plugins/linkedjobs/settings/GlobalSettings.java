@@ -29,14 +29,18 @@ import hudson.Extension;
 import jenkins.model.GlobalConfiguration;
 import jenkins.model.GlobalConfigurationCategory;
 import net.sf.json.JSONObject;
+import org.jenkinsci.Symbol;
+import org.kohsuke.stapler.DataBoundSetter;
 import org.kohsuke.stapler.StaplerRequest;
 
 /**
  * The role of this class is to act as a central point for all things related to the
  * global configuration of the plugin, shown on the Manage Jenkins\Label Linked Jobs page.
+ * The settings can also be set with Configuration as Code under the {@code labelLinkedJobs} symbol.
  * @author dominiquebrice
  */
 @Extension
+@Symbol("labelLinkedJobs")
 public class GlobalSettings extends GlobalConfiguration {
 
     /**
@@ -109,15 +113,39 @@ public class GlobalSettings extends GlobalConfiguration {
         return detailedView;
     }
 
+    @DataBoundSetter
+    public void setDetailedView(boolean detailedView) {
+        this.detailedView = detailedView;
+        save();
+    }
+
     public boolean getDashboardOrphanedJobsDetailedView() {
         return dashboardOrphanedJobsDetailedView;
+    }
+
+    @DataBoundSetter
+    public void setDashboardOrphanedJobsDetailedView(boolean dashboardOrphanedJobsDetailedView) {
+        this.dashboardOrphanedJobsDetailedView = dashboardOrphanedJobsDetailedView;
+        save();
     }
 
     public boolean getShowSingleNodeJobs() {
         return showSingleNodeJobs;
     }
 
+    @DataBoundSetter
+    public void setShowSingleNodeJobs(boolean showSingleNodeJobs) {
+        this.showSingleNodeJobs = showSingleNodeJobs;
+        save();
+    }
+
     public boolean getShowLabellessJobs() {
         return showLabellessJobs;
+    }
+
+    @DataBoundSetter
+    public void setShowLabellessJobs(boolean showLabellessJobs) {
+        this.showLabellessJobs = showLabellessJobs;
+        save();
     }
 }

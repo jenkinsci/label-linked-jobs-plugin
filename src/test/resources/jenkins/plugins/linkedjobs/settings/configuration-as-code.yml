@@ -1,0 +1,6 @@
+labellinkedjobs:
+  labelLinkedJobs:
+    detailedView: true
+    dashboardOrphanedJobsDetailedView: true
+    showSingleNodeJobs: true
+    showLabellessJobs: false
