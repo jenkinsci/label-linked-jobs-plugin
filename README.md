@@ -16,6 +16,7 @@ This plugin can list all the labels and related jobs.
 
 - [Get started](#get-started)
 - [Configuration](#configuration)
+  - [Configuration as Code](#configuration-as-code)
 - [API](#api)
   - [Endpoint](#endpoint)
   - [Example request](#example-request)
@@ -43,7 +44,30 @@ them; users with Overall/SystemRead see them read-only. The page also links to t
 > **Manage Jenkins > System** (Configure System). That section is gone. Saved values carry over unchanged, as they are
 > stored in the same file (`jenkins.plugins.linkedjobs.settings.GlobalSettings.xml`). If you manage Jenkins with
 > Configuration as Code, check your YAML after upgrading: the settings are no longer in the `unclassified` category
-> (Configuration as Code support itself is tracked in #27).
+> (see [Configuration as Code](#configuration-as-code)).
+
+### Configuration as Code
+
+With the [Configuration as Code](https://plugins.jenkins.io/configuration-as-code/) plugin, set the same values in
+YAML. They sit under the `labellinkedjobs` category, which matches the Label Linked Jobs page:
+
+```yaml
+labellinkedjobs:
+  labelLinkedJobs:
+    detailedView: true
+    dashboardOrphanedJobsDetailedView: true
+    showSingleNodeJobs: true
+    showLabellessJobs: false
+```
+
+| Key | Setting |
+| --- | --- |
+| `detailedView` | Linked Jobs - Detailed projects list |
+| `dashboardOrphanedJobsDetailedView` | Labels Dashboard - Detailed projects list |
+| `showLabellessJobs` | Labels Dashboard - Label-less jobs |
+| `showSingleNodeJobs` | List single-node/exclusive jobs |
+
+All four default to `true`. **Manage Jenkins > Configuration as Code > View Configuration** shows the current values.
 
 ## API
 
