@@ -31,6 +31,7 @@ import hudson.model.labels.LabelAtomProperty;
 import hudson.model.labels.LabelAtomPropertyDescriptor;
 import java.util.Collection;
 import java.util.Collections;
+import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.actions.LabelLinkedJobsAction;
 import org.kohsuke.stapler.DataBoundConstructor;
 
@@ -75,7 +76,7 @@ public class LabelExtension extends LabelAtomProperty {
             // this string is displayed on the "Configure" page of labels
             // next to a checkbox that activates the plugin for that particular label
             // when checked, this leads to a call to getActions with the label as parameter
-            return "Activate plugin to list projects linked to this label";
+            return Messages.LabelExtension_DisplayName();
         }
     }
 }

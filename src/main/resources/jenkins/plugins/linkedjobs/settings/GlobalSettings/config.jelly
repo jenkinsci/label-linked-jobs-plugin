@@ -27,21 +27,21 @@ THE SOFTWARE.
 -->
 <?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:d="jelly:define" xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form">
-  <f:section title="Configuration">
-    <f:entry title="Linked Jobs - Detailed projects list" field="detailedView"
-      description="Uncheck if you want to see a condensed list of the projects on the Linked Jobs pages">
+  <f:section title="${%Configuration}">
+    <f:entry title="${%DetailedViewTitle}" field="detailedView"
+      description="${%DetailedViewDescription}">
       <f:checkbox />
     </f:entry>
-    <f:entry title="Labels Dashboard - Detailed projects list" field="dashboardOrphanedJobsDetailedView"
-      description="Uncheck if you want to see condensed lists of jobs on the Labels Dashboard">
+    <f:entry title="${%DashboardDetailedViewTitle}" field="dashboardOrphanedJobsDetailedView"
+      description="${%DashboardDetailedViewDescription}">
       <f:checkbox />
     </f:entry>
-    <f:entry title="Labels Dashboard - Label-less jobs" field="showLabellessJobs"
-      description="Check if you want to see the list of jobs with no labels on the Labels Dashboard">
+    <f:entry title="${%LabellessJobsTitle}" field="showLabellessJobs"
+      description="${%LabellessJobsDescription}">
       <f:checkbox />
     </f:entry>
-    <f:entry title="List single-node/exclusive jobs" field="showSingleNodeJobs"
-      description="Check if you want to see the jobs that can run on only one node (Labels Dashboard, Linked Jobs for nodes)">
+    <f:entry title="${%SingleNodeJobsTitle}" field="showSingleNodeJobs"
+      description="${%SingleNodeJobsDescription}">
       <f:checkbox />
     </f:entry>
   </f:section>

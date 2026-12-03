@@ -36,7 +36,7 @@ THE SOFTWARE.
     <l:main-panel>
       <div class="llj-dashboard">
         <div>
-          <h2>Labels</h2>
+          <h2>${%Labels}</h2>
           <j:set var="unused" value="${it.refresh}" />
           <j:set var="hasClouds" value="${it.hasAtLeastOneCloud}" />
           <j:set var="labels" value="${it.labelsData}" />
@@ -44,13 +44,13 @@ THE SOFTWARE.
           <table class="llj-table sortable jenkins-table ${iconSize == '16x16' ? 'jenkins-table--small' : iconSize == '24x24' ? 'jenkins-table--medium' : ''}">
             <thead>
               <tr>
-                <th>Label</th>
-                <th class="right"># of Jobs</th>
-                <th class="right" tooltip="The number of jobs that are triggered by other jobs using the Label with a Node/Label Parameter"># of Triggered Job Configurations</th>
-                <th class="right" tooltip="The number of jobs that have the label as default value for their Node/Label Parameter"># of Default Label Job Configurations</th>
-                <th class="right" tooltip="The number of agents with the label"># of Agents</th>
+                <th>${%Label}</th>
+                <th class="right">${%JobsCountHeader}</th>
+                <th class="right" tooltip="${%LabelTriggeredJobsTooltip}">${%TriggeredJobsCountHeader}</th>
+                <th class="right" tooltip="${%LabelDefaultValueJobsTooltip}">${%DefaultValueJobsCountHeader}</th>
+                <th class="right" tooltip="${%AgentsCountTooltip}">${%AgentsCountHeader}</th>
                 <j:if test="${hasClouds}">
-                  <th class="right" tooltip="The number of clouds that can provision agents for the label"># of Clouds</th>
+                  <th class="right" tooltip="${%CloudsCountTooltip}">${%CloudsCountHeader}</th>
                 </j:if>
               </tr>
             </thead>
@@ -63,13 +63,13 @@ THE SOFTWARE.
               <j:set var="jobsWithLabelDefaultValueCount" value="${label.jobsWithLabelDefaultValueCount}" />
               <tr>
                 <td class="label"><a class="jenkins-table__link model-link inside" href="${rootURL}/${label.labelURL}">${label.label}</a>
-                  <j:if test="${(jobCount + triggeredJobCount + jobsWithLabelDefaultValueCount) == 0}"><l:icon src="symbol-warning-outline plugin-ionicons-api" class="jenkins-!-warning-color icon-sm" tooltip="Label is not used anywhere. You should verify your configuration."/></j:if>
-                  <j:if test="${(nodeCount == 0) &amp;&amp; ((!hasClouds) || (cloudCount == 0))}"><l:icon src="symbol-alert-circle-outline plugin-ionicons-api" class="jenkins-!-error-color icon-sm " tooltip="Label not served by any agent or cloud. You should verify your configuration."/></j:if>
+                  <j:if test="${(jobCount + triggeredJobCount + jobsWithLabelDefaultValueCount) == 0}"><l:icon src="symbol-warning-outline plugin-ionicons-api" class="jenkins-!-warning-color icon-sm" tooltip="${%UnusedLabelTooltip}"/></j:if>
+                  <j:if test="${(nodeCount == 0) &amp;&amp; ((!hasClouds) || (cloudCount == 0))}"><l:icon src="symbol-alert-circle-outline plugin-ionicons-api" class="jenkins-!-error-color icon-sm " tooltip="${%UnservedLabelTooltip}"/></j:if>
                 </td>
                 <td class="right">
                   <j:if test="${pluginActive}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}linkedjobs">${jobCount}</a>
                   </j:if>
-                  <j:if test="${!pluginActive}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}configure" tooltip="Activate Linked Jobs page to know more">${jobCount}</a>
+                  <j:if test="${!pluginActive}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}configure" tooltip="${%ActivateLinkedJobsTooltip}">${jobCount}</a>
                   </j:if>
                 </td>
                 <td class="right">${triggeredJobCount}</td>
@@ -84,19 +84,19 @@ THE SOFTWARE.
         </div>
 
         <div>
-          <h2>Agents</h2>
+          <h2>${%Agents}</h2>
           <j:set var="allExclusive" value="${it.onlyExclusiveNodes}" />
           <j:if test="${allExclusive}">
-            <div class="jenkins-alert jenkins-alert-info">Note: all agents are in exclusive mode.</div>
+            <div class="jenkins-alert jenkins-alert-info">${%AllAgentsExclusive}</div>
           </j:if>
           <j:set var="nodes" value="${it.nodesData}" />
           <table class="llj-table sortable jenkins-table ${iconSize == '16x16' ? 'jenkins-table--small' : iconSize == '24x24' ? 'jenkins-table--medium' : ''}">
             <thead>
               <tr>
-                <th>Name</th>
-                <th class="right"># of Jobs</th>
-                <th class="right" tooltip="The number of jobs that are triggered by other jobs using the agent name with a Node/Label Parameter"># of Triggered Job Configurations</th>
-                <th class="right" tooltip="The number of jobs that have the agent name as default value for their Node/Label Parameter"># of Default Label Job Configurations</th>
+                <th>${%Name}</th>
+                <th class="right">${%JobsCountHeader}</th>
+                <th class="right" tooltip="${%AgentTriggeredJobsTooltip}">${%TriggeredJobsCountHeader}</th>
+                <th class="right" tooltip="${%AgentDefaultValueJobsTooltip}">${%DefaultValueJobsCountHeader}</th>
               </tr>
             </thead>
             <j:forEach var="node" items="${nodes}">
@@ -117,15 +117,15 @@ THE SOFTWARE.
           <j:set var="orphanedJobs" value="${it.orphanedJobs}" />
           <j:set var="orphanedTriggeredJobs" value="${it.orphanedTriggeredJobs}" />
           <j:set var="orphanedDefaultValueJobs" value="${it.orphanedDefaultValueJobs}" />
-          <h2>Orphaned Jobs</h2>
+          <h2>${%Orphaned Jobs}</h2>
           <j:choose>
             <j:when test="${empty(orphanedJobs) &amp;&amp; empty(orphanedTriggeredJobs) &amp;&amp; empty(orphanedDefaultValueJobs)}">
-              <div class="jenkins-alert jenkins-alert-success">There are no orphaned jobs. Well done with your configuration!</div>
+              <div class="jenkins-alert jenkins-alert-success">${%NoOrphanedJobs}</div>
             </j:when>
             <j:otherwise>
 
               <j:if test="${!empty(orphanedJobs)}">
-                <div class="jenkins-alert jenkins-alert-warning">The following job(s) cannot run on any agent because of label (mis-)configuration. Get to it!</div>
+                <div class="jenkins-alert jenkins-alert-warning">${%OrphanedJobsWarning}</div>
                 <j:if test="${it.dashboardOrphanedJobsDetailedView}">
                   <t:projectView jobs="${orphanedJobs}"/>
                 </j:if>
@@ -140,7 +140,7 @@ THE SOFTWARE.
 
               <div class="llj-jobs_list__container">
                 <j:if test="${!empty(orphanedTriggeredJobs)}">
-                  <div>Orphaned triggered jobs (triggering job(s)):
+                  <div>${%OrphanedTriggeredJobsHeading}
                     <div class="llj__list">
                       <j:forEach var="triggeredjob" items="${orphanedTriggeredJobs}" varStatus="outerLoopStatus">
                         <span class="llj__list--item">
@@ -155,7 +155,7 @@ THE SOFTWARE.
 
                 <j:if test="${!empty(orphanedDefaultValueJobs)}">
                   <div>
-                  Orphaned jobs, considering their default Label parameter value:
+                  ${%OrphanedDefaultValueJobsHeading}
                     <div class="llj__list">
                       <j:forEach var="job" items="${orphanedDefaultValueJobs}">
                         <a href="${job.absoluteUrl}">${job.name}</a>
@@ -171,13 +171,13 @@ THE SOFTWARE.
         <j:if test="${it.showSingleNodeJobs}">
           <div>
             <j:set var="singleNodeJobsByNode" value="${it.singleNodeJobs}" />
-            <h2>Single-agent Jobs</h2>
+            <h2>${%SingleAgentJobsHeading}</h2>
             <j:choose>
               <j:when test="${empty(singleNodeJobsByNode)}">
-                <div class="jenkins-alert jenkins-alert-success">There are no single-agent jobs. Well done with your configuration!</div>
+                <div class="jenkins-alert jenkins-alert-success">${%NoSingleAgentJobs}</div>
               </j:when>
               <j:otherwise>
-                <div class="jenkins-alert jenkins-alert-warning">The following job(s) can run on only one agent because of label (mis-)configuration, so you may have trouble if their dedicated agent goes down.</div>
+                <div class="jenkins-alert jenkins-alert-warning">${%SingleAgentJobsWarning}</div>
                 <div class="llj-card-list">
                   <j:forEach var="node" items="${singleNodeJobsByNode}">
                     <l:card title="${node.name}" expandable="${rootURL}/${node.nodeURL}">
@@ -196,7 +196,7 @@ THE SOFTWARE.
                         <j:set var="triggeredJobs" value="${node.triggeredJobs}" />
                         <j:if test="${!empty(triggeredJobs)}">
                           <div>
-                            Triggered jobs (triggering job(s)):
+                            ${%TriggeredJobsHeading}
                             <div class="llj__list">
                               <j:forEach var="triggeredjob" items="${triggeredJobs}">
                                 <span class="llj__list--item">
@@ -211,7 +211,7 @@ THE SOFTWARE.
 
                         <j:set var="jobsWithLabelDefaultValue" value="${node.jobsWithLabelDefaultValue}" />
                         <j:if test="${!empty(jobsWithLabelDefaultValue)}">
-                          <div>By default value:
+                          <div>${%ByDefaultValueHeading}
                             <div class="llj__list">
                               <j:forEach var="job" items="${jobsWithLabelDefaultValue}">
                                 <a href="${job.absoluteUrl}">${job.name}</a>
@@ -231,13 +231,13 @@ THE SOFTWARE.
         <j:if test="${it.showLabellessJobs}">
           <div>
             <j:set var="labellessJobs" value="${it.jobsWithNoLabels}" />
-            <h2>Label-less jobs</h2>
+            <h2>${%LabellessJobsHeading}</h2>
             <j:choose>
               <j:when test="${empty(labellessJobs)}">
-                <div class="jenkins-alert jenkins-alert-success">There are no jobs with no defined label.</div>
+                <div class="jenkins-alert jenkins-alert-success">${%NoLabellessJobs}</div>
               </j:when>
               <j:otherwise>
-                <div class="jenkins-alert jenkins-alert-warning">The following job(s) have no assigned labels.</div>
+                <div class="jenkins-alert jenkins-alert-warning">${%LabellessJobsWarning}</div>
                 <j:if test="${it.dashboardOrphanedJobsDetailedView}">
                   <t:projectView jobs="${labellessJobs}"/>
                 </j:if>

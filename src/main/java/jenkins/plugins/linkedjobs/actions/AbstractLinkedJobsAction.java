@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import jenkins.model.Jenkins;
+import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
@@ -45,7 +46,7 @@ public abstract class AbstractLinkedJobsAction implements Action {
 
     // name of the additional link in the left-side menu
     public String getDisplayName() {
-        return "Linked Jobs";
+        return Messages.AbstractLinkedJobsAction_DisplayName();
     }
 
     // relative URL used for the additional link in the left-side menu
