@@ -32,6 +32,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import jenkins.model.Jenkins;
+import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 
 /**
@@ -57,7 +58,7 @@ public class LabelLinkedJobsAction extends AbstractLinkedJobsAction {
     }
 
     public String getTitle() {
-        return label.getDisplayName() + " " + getDisplayName();
+        return Messages.LabelLinkedJobsAction_Title(label.getDisplayName());
     }
 
     // will be called by my friend jelly via ${it.label}. Of course!

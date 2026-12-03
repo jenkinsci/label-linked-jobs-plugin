@@ -37,13 +37,13 @@ THE SOFTWARE.
       <j:set var="groups" value="${it.jobsGroups}" />
       <j:set var="clouds" value="${it.provisioningClouds}" />
 
-      <h2>Label "${it.label}" is
+      <h2>
       <j:choose>
         <j:when test="${empty(groups)}">
-          not used by jobs
+          ${%LabelNotUsedByJobs(it.label)}
         </j:when>
         <j:otherwise>
-          used by the following job(s)
+          ${%LabelUsedByJobs(it.label)}
         </j:otherwise>
       </j:choose>
       </h2>
@@ -52,7 +52,7 @@ THE SOFTWARE.
 
         <j:if test="${it.getSize(clouds) > 0}">
             <div>
-              Provisioning cloud<j:if test="${it.getSize(clouds) > 1}">s</j:if>:
+              ${%ProvisioningClouds(it.getSize(clouds))}
               <div class="llj__list">
                 <j:forEach var="cloud" items="${clouds}">
                   <span>${cloud.displayName}</span>
@@ -64,11 +64,11 @@ THE SOFTWARE.
         <j:if test="${!empty(groups)}">
           <div class="llj-card-list">
             <j:forEach var="group" items="${groups}">
-              <l:card title="Job${group.hasMoreThanOneJob?'s':''} configured with ${group.label}" expandable="${rootURL}/${group.labelURL}">
+              <l:card title="${%JobsConfiguredWith(group.hasMoreThanOneJob ? 2 : 1, group.label)}" expandable="${rootURL}/${group.labelURL}">
                 <div class="llj-jobs_list__container llj-jobs_list__container--top">
                 <div>
                   <j:choose>
-                    <j:when test="${empty(group.nodes)}"><div class="jenkins-alert jenkins-alert-warning">No agents match this label ${group.atom ? '' : ' expression'}</div></j:when>
+                    <j:when test="${empty(group.nodes)}"><div class="jenkins-alert jenkins-alert-warning"><j:choose><j:when test="${group.atom}">${%NoAgentsMatchLabel}</j:when><j:otherwise>${%NoAgentsMatchLabelExpression}</j:otherwise></j:choose></div></j:when>
                     <j:otherwise>
                       <div class="llj__list">
                         <j:forEach var="n" items="${group.nodes}">
@@ -87,7 +87,7 @@ THE SOFTWARE.
                 <j:set var="jobs_clouds" value="${group.provisioningClouds}" />
                 <j:if test="${it.getSize(jobs_clouds) > 0}">
                   <div>
-                    Provisioning cloud<j:if test="${it.getSize(jobs_clouds) > 1}">s</j:if>:
+                    ${%ProvisioningClouds(it.getSize(jobs_clouds))}
                     <div class="llj__list">
                       <j:forEach var="job_cloud" items="${jobs_clouds}">
                         <span>${job_cloud.displayName}</span>
@@ -109,7 +109,7 @@ THE SOFTWARE.
 
                 <j:if test="${!empty(group.triggeredJobs)}">
                   <div>
-                  Triggered jobs (triggering job(s)):
+                  ${%TriggeredJobsHeading}
                     <div class="llj__job_list">
                       <j:forEach var="triggeredjob" items="${group.triggeredJobs}">
                         <span class="llj__list--item"><a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.name}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
@@ -123,7 +123,7 @@ THE SOFTWARE.
 
                 <j:if test="${!empty(group.jobsWithLabelDefaultValue)}">
                   <div>
-                    Job(s) using this label as default value for a Label parameter:
+                    ${%DefaultValueJobsHeading}
                     <div class="llj__job_list">
                       <j:forEach var="job" items="${group.jobsWithLabelDefaultValue}">
                         <span><a href="${job.absoluteUrl}">${job.name}</a></span>

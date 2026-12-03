@@ -32,6 +32,7 @@ import hudson.util.FormApply;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import jenkins.model.Jenkins;
+import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.actions.LabelDashboardAction;
 import net.sf.json.JSONObject;
 import org.jenkinsci.Symbol;
@@ -59,12 +60,12 @@ public class LabelLinkedJobsManagement extends ManagementLink {
 
     @Override
     public String getDisplayName() {
-        return "Label Linked Jobs";
+        return Messages.LabelLinkedJobsManagement_DisplayName();
     }
 
     @Override
     public String getDescription() {
-        return "Choose how the Linked Jobs pages and the Labels Dashboard list jobs.";
+        return Messages.LabelLinkedJobsManagement_Description();
     }
 
     @Override

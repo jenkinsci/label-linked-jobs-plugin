@@ -24,6 +24,7 @@ package jenkins.plugins.linkedjobs.settings;
 
 import hudson.Extension;
 import jenkins.model.GlobalConfigurationCategory;
+import jenkins.plugins.linkedjobs.Messages;
 import org.kohsuke.accmod.Restricted;
 import org.kohsuke.accmod.restrictions.NoExternalUse;
 
@@ -38,11 +39,11 @@ public class LabelLinkedJobsCategory extends GlobalConfigurationCategory {
 
     @Override
     public String getShortDescription() {
-        return "Settings of the Linked Jobs pages and the Labels Dashboard";
+        return Messages.LabelLinkedJobsCategory_Description();
     }
 
     @Override
     public String getDisplayName() {
-        return "Label Linked Jobs";
+        return Messages.LabelLinkedJobsCategory_DisplayName();
     }
 }

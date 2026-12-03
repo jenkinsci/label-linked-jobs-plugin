@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import jenkins.model.Jenkins;
+import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
 import jenkins.plugins.linkedjobs.model.NodeData;
@@ -70,7 +71,7 @@ public class LabelDashboardAction implements RootAction {
     }
 
     public String getDisplayName() {
-        return "Labels Dashboard";
+        return Messages.LabelDashboardAction_DisplayName();
     }
 
     public String getUrlName() {

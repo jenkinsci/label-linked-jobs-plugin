@@ -1,0 +1,339 @@
+/*
+ * The MIT License
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is furnished
+ * to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+
+package jenkins.plugins.linkedjobs;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import hudson.model.Descriptor;
+import hudson.model.FreeStyleProject;
+import hudson.model.Label;
+import hudson.model.Node;
+import hudson.model.ParametersDefinitionProperty;
+import hudson.model.labels.LabelAtom;
+import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.TriggerBuilder;
+import hudson.slaves.Cloud;
+import hudson.slaves.NodeProvisioner;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import jenkins.plugins.linkedjobs.extensions.LabelExtension;
+import org.htmlunit.html.DomElement;
+import org.htmlunit.html.HtmlPage;
+import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.TestExtension;
+import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
+
+/**
+ * Loads every page the plugin contributes and checks that the English text, read from the
+ * {@code .properties} files, is rendered and that no message key shows up instead.
+ */
+@WithJenkins
+public class LocalizedPagesTest {
+
+    /** A message key that failed to resolve is rendered as the key itself, e.g. {@code NoOrphanedJobs}. */
+    private static final Pattern RAW_KEY = Pattern.compile("\\b[A-Z][a-z]+(?:[A-Z][a-z]+){2,}\\b|\\?\\?\\?");
+
+    @Test
+    void labelsDashboard(JenkinsRule j) throws Exception {
+        populate(j);
+        String text = pageText(j, "labelsdashboard/");
+        assertContainsAll(
+                text,
+                "Labels Dashboard",
+                "Labels",
+                "Label",
+                "# of Jobs",
+                "# of Triggered Job Configurations",
+                "# of Default Label Job Configurations",
+                "# of Agents",
+                "# of Clouds",
+                "Agents",
+                "Name",
+                "Orphaned Jobs",
+                "The following job(s) cannot run on any agent because of label (mis-)configuration. Get to it!",
+                "Orphaned triggered jobs (triggering job(s)):",
+                "Orphaned jobs, considering their default Label parameter value:",
+                "Single-agent Jobs",
+                "The following job(s) can run on only one agent because of label (mis-)configuration,"
+                        + " so you may have trouble if their dedicated agent goes down.",
+                "Triggered jobs (triggering job(s)):",
+                "By default value:",
+                "Label-less jobs",
+                "The following job(s) have no assigned labels.",
+                "tooltip: The number of jobs that are triggered by other jobs using the Label with a Node/Label Parameter",
+                "tooltip: The number of jobs that have the label as default value for their Node/Label Parameter",
+                "tooltip: The number of agents with the label",
+                "tooltip: The number of clouds that can provision agents for the label",
+                "tooltip: The number of jobs that are triggered by other jobs using the agent name"
+                        + " with a Node/Label Parameter",
+                "tooltip: The number of jobs that have the agent name as default value for their Node/Label Parameter",
+                "tooltip: Label is not used anywhere. You should verify your configuration.",
+                "tooltip: Label not served by any agent or cloud. You should verify your configuration.",
+                "tooltip: Activate Linked Jobs page to know more");
+        assertNoRawKey(text);
+    }
+
+    @Test
+    void labelsDashboardWithNothingToReport(JenkinsRule j) throws Exception {
+        j.jenkins.setMode(Node.Mode.EXCLUSIVE);
+        String text = pageText(j, "labelsdashboard/");
+        assertContainsAll(
+                text,
+                "Note: all agents are in exclusive mode.",
+                "There are no orphaned jobs. Well done with your configuration!",
+                "There are no single-agent jobs. Well done with your configuration!",
+                "There are no jobs with no defined label.");
+        assertNoRawKey(text);
+    }
+
+    @Test
+    void labelLinkedJobsPage(JenkinsRule j) throws Exception {
+        populate(j);
+        String linux = pageText(j, "label/linux/linkedjobs");
+        assertContainsAll(
+                linux,
+                "linux Linked Jobs",
+                "Label \"linux\" is used by the following job(s)",
+                "Jobs configured with linux",
+                "Job configured with linux&&jdk",
+                "Triggered jobs (triggering job(s)):",
+                "Job(s) using this label as default value for a Label parameter:");
+        assertFalse(linux.contains("&amp;"), "a label expression is escaped twice");
+        assertNoRawKey(linux);
+
+        String cloudy = pageText(j, "label/cloudy/linkedjobs");
+        assertContainsAll(
+                cloudy,
+                "Provisioning clouds:",
+                "No agents match this label",
+                "No agents match this label expression",
+                "Job configured with cloudy&&jdk");
+        assertNoRawKey(cloudy);
+
+        String solo = pageText(j, "label/solo/linkedjobs");
+        assertContainsAll(solo, "Provisioning cloud:", "Job configured with solo");
+        assertFalse(solo.contains("Provisioning clouds:"));
+
+        String spare = pageText(j, "label/spare/linkedjobs");
+        assertContainsAll(spare, "Label \"spare\" is not used by jobs");
+        assertNoRawKey(spare);
+    }
+
+    @Test
+    void computerLinkedJobsPage(JenkinsRule j) throws Exception {
+        populate(j);
+        String text = pageText(j, "computer/agent1/linkedjobs");
+        assertContainsAll(
+                text,
+                "Linked Jobs",
+                "Labels of agent1",
+                "Linked jobs",
+                "Jobs configured with linux",
+                "Triggered jobs (triggering job(s)):",
+                "Job(s) using this label as default value for a Label parameter:",
+                "Exclusive jobs",
+                "The following job(s) can run only on this node because of label (mis-)configuration,"
+                        + " so you may have trouble if it goes down.",
+                "By default value:");
+        assertNoRawKey(text);
+    }
+
+    @Test
+    void computerLinkedJobsPageForAnAgentWithoutLabels(JenkinsRule j) throws Exception {
+        String text = pageText(j, "computer/(built-in)/linkedjobs");
+        assertContainsAll(
+                text,
+                "This agent has no labels configured, so no jobs can be linked to it",
+                "Configure Label",
+                "There are no jobs that are linked to this agent, based on label configuration.",
+                "There are no single-agent jobs that can run only on this agent. Well done with your configuration!");
+        assertNoRawKey(text);
+    }
+
+    @Test
+    void labelConfigurePageOffersTheLinkedJobsPage(JenkinsRule j) throws Exception {
+        j.jenkins.getLabelAtom("linux");
+        String text = pageText(j, "label/linux/configure");
+        assertContainsAll(text, "Activate plugin to list projects linked to this label");
+    }
+
+    @Test
+    void managementPage(JenkinsRule j) throws Exception {
+        String manage = pageText(j, "manage/");
+        assertContainsAll(
+                manage, "Label Linked Jobs", "Choose how the Linked Jobs pages and the Labels Dashboard list jobs.");
+
+        String text = pageText(j, "manage/label-linked-jobs/");
+        assertContainsAll(
+                text,
+                "Label Linked Jobs",
+                "Configuration",
+                "Linked Jobs - Detailed projects list",
+                "Uncheck if you want to see a condensed list of the projects on the Linked Jobs pages",
+                "Labels Dashboard - Detailed projects list",
+                "Uncheck if you want to see condensed lists of jobs on the Labels Dashboard",
+                "Labels Dashboard - Label-less jobs",
+                "Check if you want to see the list of jobs with no labels on the Labels Dashboard",
+                "List single-node/exclusive jobs",
+                "Check if you want to see the jobs that can run on only one node"
+                        + " (Labels Dashboard, Linked Jobs for nodes)",
+                "Quick links",
+                "Open Labels Dashboard",
+                "Save",
+                "Apply");
+        assertNoRawKey(text);
+    }
+
+    /**
+     * One agent ({@code agent1}: linux, jdk, spare), two clouds (both provision {@code cloudy}, one
+     * also {@code solo}), and jobs on labels that are served, single-agent, cloud-only and unserved,
+     * plus triggered jobs and jobs with a Label parameter default value.
+     */
+    static void populate(JenkinsRule j) throws Exception {
+        j.createSlave("agent1", "linux jdk spare", null);
+        j.jenkins.clouds.add(new TestCloud("cloud-a", "cloudy solo"));
+        j.jenkins.clouds.add(new TestCloud("cloud-b", "cloudy"));
+
+        job(j, "build-linux", "linux");
+        job(j, "build-linux-jdk", "linux&&jdk");
+        job(j, "build-cloudy", "cloudy");
+        job(j, "build-cloudy-2", "cloudy");
+        job(j, "build-cloudy-jdk", "cloudy&&jdk");
+        job(j, "build-solo", "solo");
+        job(j, "build-nowhere", "nowhere");
+        job(j, "build-unlabelled", null);
+
+        job(j, "target-linux", null);
+        job(j, "target-nowhere", null);
+        trigger(j, "trigger-linux", "target-linux", "linux");
+        trigger(j, "trigger-nowhere", "target-nowhere", "nowhere");
+
+        FreeStyleProject paramLinux = job(j, "param-linux", null);
+        paramLinux.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+        FreeStyleProject paramNowhere = job(j, "param-nowhere", null);
+        paramNowhere.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "nowhere")));
+
+        for (String name : new String[] {"linux", "cloudy", "solo", "spare"}) {
+            activate(j.jenkins.getLabelAtom(name));
+        }
+    }
+
+    private static FreeStyleProject job(JenkinsRule j, String name, String label) throws Exception {
+        FreeStyleProject p = j.createFreeStyleProject(name);
+        if (label != null) {
+            p.setAssignedLabel(Label.parseExpression(label));
+        }
+        return p;
+    }
+
+    private static void trigger(JenkinsRule j, String name, String target, String label) throws Exception {
+        FreeStyleProject p = job(j, name, null);
+        p.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target, null, List.of(new NodeLabelBuildParameter("NODE", label)))));
+    }
+
+    /** Turns on the Linked Jobs page of a label, as the label configuration form does. */
+    private static void activate(LabelAtom label) throws Exception {
+        label.getProperties().add(new LabelExtension());
+        Method update = LabelAtom.class.getDeclaredMethod("updateTransientActions");
+        update.setAccessible(true);
+        update.invoke(label);
+    }
+
+    /** The page title, the visible text and every tooltip, one per line, prefixed with {@code tooltip: }. */
+    static String pageText(JenkinsRule j, String url) throws Exception {
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setThrowExceptionOnScriptError(false);
+        HtmlPage page = wc.goTo(url);
+        StringBuilder sb = new StringBuilder(page.getTitleText()).append('\n');
+        sb.append(page.asNormalizedText()).append('\n');
+        Set<String> tooltips = new TreeSet<>();
+        for (DomElement e : page.getDomElementDescendants()) {
+            for (String attr : new String[] {"tooltip", "data-html-tooltip", "data-tooltip"}) {
+                if (e.hasAttribute(attr)) {
+                    tooltips.add(e.getAttribute(attr));
+                }
+            }
+        }
+        for (String tooltip : tooltips) {
+            sb.append("tooltip: ").append(tooltip).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static void assertContainsAll(String text, String... expected) {
+        List<String> missing = new ArrayList<>();
+        for (String s : expected) {
+            if (!text.contains(s)) {
+                missing.add(s);
+            }
+        }
+        assertTrue(missing.isEmpty(), "missing " + missing + " in:\n" + text);
+    }
+
+    private static void assertNoRawKey(String text) {
+        Matcher m = RAW_KEY.matcher(text);
+        assertFalse(m.find(), () -> "unresolved message key " + m.group() + " in:\n" + text);
+    }
+
+    /** A cloud that provisions nothing but claims the given labels, so the pages list it. */
+    public static class TestCloud extends Cloud {
+        private final String labelString;
+
+        TestCloud(String name, String labelString) {
+            super(name);
+            this.labelString = labelString;
+        }
+
+        @Override
+        public boolean canProvision(CloudState state) {
+            return canProvision(state.getLabel());
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public boolean canProvision(Label label) {
+            return label != null && label.matches(Label.parse(labelString));
+        }
+
+        @Override
+        public Collection<NodeProvisioner.PlannedNode> provision(CloudState state, int excessWorkload) {
+            return Collections.emptyList();
+        }
+
+        @TestExtension
+        public static class DescriptorImpl extends Descriptor<Cloud> {}
+    }
+}
