@@ -30,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.ExtensionList;
 import hudson.model.ManagementLink;
+import hudson.model.User;
+import hudson.security.ACL;
+import hudson.security.ACLContext;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import jenkins.model.Jenkins;
@@ -157,5 +160,18 @@ public class LabelLinkedJobsManagementTest {
         FailingHttpStatusCodeException e =
                 assertThrows(FailingHttpStatusCodeException.class, () -> wc.goTo("label-linked-jobs"));
         assertEquals(HttpURLConnection.HTTP_FORBIDDEN, e.getStatusCode());
+    }
+
+    @Test
+    void linkIsOnlyShownToManageOrSystemRead() {
+        LabelLinkedJobsManagement link = ExtensionList.lookupSingleton(LabelLinkedJobsManagement.class);
+        for (String id : new String[] {"admin", "manager", "reader"}) {
+            try (ACLContext ignored = ACL.as2(User.getById(id, true).impersonate2())) {
+                assertTrue(link.hasRequiredPermission(), id + " should see the link");
+            }
+        }
+        try (ACLContext ignored = ACL.as2(User.getById("user", true).impersonate2())) {
+            assertFalse(link.hasRequiredPermission(), "a read-only user should not see the link");
+        }
     }
 }

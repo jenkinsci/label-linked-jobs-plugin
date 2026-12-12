@@ -89,6 +89,12 @@ public class LabelLinkedJobsManagement extends ManagementLink {
         return Jenkins.READ;
     }
 
+    @Override
+    public boolean hasRequiredPermission() {
+        Jenkins jenkins = Jenkins.get();
+        return jenkins.hasAnyPermission(Jenkins.MANAGE, Jenkins.SYSTEM_READ);
+    }
+
     /**
      * Used by {@code index.jelly}.
      * @return the settings shown on this page
