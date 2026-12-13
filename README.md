@@ -134,10 +134,44 @@ Example response:
 ```
 
 The values shown are illustrative. Actual values depend on the Jenkins configuration.
+### Response fields
+
+#### Shared fields
+
+These fields appear in every object of both `labels` and `nodes`.
+
+| Field | Type | Description |
+|---|---|---|
+| `jobs` | array | Jobs functionally tied to this label or node |
+| `jobsCount` | number | Number of entries in `jobs` |
+| `triggeredJobs` | array | Jobs that use this label or node and are triggered by another job |
+| `triggeredJobsCount` | number | Number of entries in `triggeredJobs` |
+| `jobsWithLabelDefaultValue` | array | Jobs that use this label or node in the default value of their Label parameter |
+| `jobsWithLabelDefaultValueCount` | number | Number of entries in `jobsWithLabelDefaultValue` |
+| `hasMoreThanOneJob` | boolean | `true` if `jobs`, `triggeredJobs` and `jobsWithLabelDefaultValue` together contain more than one job |
+
+#### `labels` fields
+
+| Field | Type | Description |
+|---|---|---|
+| `label` | string | Name of the label |
+| `labelURL` | string | Relative URL of the label page |
+| `description` | string | Description configured for the label, may be empty or `null` |
+| `nodesCount` | number | Number of nodes that define this label |
+| `cloudsCount` | number | Number of clouds that can provision this label |
+| `pluginActiveForLabel` | boolean | `true` if the Label Linked Jobs action is attached to the label |
+
+#### `nodes` fields
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | string | Display name of the node |
+| `labelURL` | string | Relative URL of the node's own label page |
+| `nodeURL` | string | Relative URL of the node page, or `null` if unavailable |
 
 ## Contributing
 
-Contributions are what make the open source community such an amazing place to be learn, 
+Contributions are what make the open source community such an amazing place to learn, 
 inspire, and create. Any contributions you make are **greatly appreciated**.
 
 1.  Fork the Project
