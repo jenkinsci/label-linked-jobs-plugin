@@ -3,8 +3,12 @@
 # Also adds auto-approve countdown label for owner/member PRs.
 name: Auto-label PR
 
+# pull_request_target, so that pull requests from forks get a token that can add
+# labels: with pull_request, GitHub gives fork pull requests a read-only token and
+# the job fails with 403. This is safe because the job never checks out or runs the
+# pull request's code; it only reads the pull request's title, branch and author.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
