@@ -1,37 +1,98 @@
 # Label Linked Jobs Plugin
 
-[![Build Status](https://ci.jenkins.io/buildStatus/icon?job=Plugins/label-linked-jobs/master)](https://ci.jenkins.io/job/plugins/job/label-linked-jobs/)
-[![Jenkins Plugin](https://img.shields.io/jenkins/plugin/v/favorite-view.svg)](https://plugins.jenkins.io/label-linked-jobs/)
-[![Jenkins Plugin Installs](https://img.shields.io/jenkins/plugin/i/favorite-view.svg?color=blue)](https://plugins.jenkins.io/label-linked-jobs/)
+[![Build Status](https://ci.jenkins.io/job/Plugins/job/label-linked-jobs-plugin/job/master/badge/icon)](https://ci.jenkins.io/job/Plugins/job/label-linked-jobs-plugin/job/master/)
+[![Jenkins Plugin](https://img.shields.io/jenkins/plugin/v/label-linked-jobs.svg)](https://plugins.jenkins.io/label-linked-jobs/)
+[![GitHub release](https://img.shields.io/github/release/jenkinsci/label-linked-jobs-plugin.svg?label=changelog)](https://github.com/jenkinsci/label-linked-jobs-plugin/releases/latest)
+[![Jenkins Plugin Installs](https://img.shields.io/jenkins/plugin/i/label-linked-jobs.svg?color=blue)](https://plugins.jenkins.io/label-linked-jobs/)
 
 <a href="https://jenkins.io">
-    <img width="400" src="https://www.jenkins.io/images/jenkins-logo-title-dark.svg" alt="Jenkins logo"> 
+    <img width="400" src="https://www.jenkins.io/images/jenkins-logo-title-dark.svg" alt="Jenkins logo">
 </a>
 
-## What is it
+## What it is
 
-This plugin can list all the labels and related jobs.
+Label Linked Jobs shows how your jobs, labels and agents are tied together, and points out label
+configurations that will cause trouble:
+
+- A **Labels Dashboard** with every label and agent, and how many jobs use each one.
+- **Orphaned jobs**: jobs whose label matches no agent or cloud, so they can never run.
+- **Single-agent jobs**: jobs that can run on only one agent, so they stop when that agent goes down.
+- **Label-less jobs**: jobs with no label at all.
+- A **Linked Jobs** page on each label and each agent that lists the jobs tied to it.
+
+It also counts jobs that use a label through the
+[Parameterized Trigger](https://plugins.jenkins.io/parameterized-trigger/) and
+[NodeLabel Parameter](https://plugins.jenkins.io/nodelabelparameter/) plugins, when those plugins are installed.
 
 ## Table of Contents
 
-- [Get started](#get-started)
+- [Installation](#installation)
+- [Usage](#usage)
+  - [Labels Dashboard](#labels-dashboard)
+  - [Linked Jobs for a label](#linked-jobs-for-a-label)
+  - [Linked Jobs for an agent](#linked-jobs-for-an-agent)
 - [Configuration](#configuration)
   - [Configuration as Code](#configuration-as-code)
 - [API](#api)
   - [Endpoint](#endpoint)
   - [Example request](#example-request)
   - [Response](#response)
+  - [Response fields](#response-fields)
 - [Contributing](#contributing)
 - [License](#license)
 
-## Get started
+## Installation
 
-[jcli](https://github.com/jenkins-zh/jenkins-cli) could help you upload this plugin into your Jenkins. The command is `jcli plugin upload`.
+Install **Label Linked Jobs** from **Manage Jenkins > Plugins > Available plugins**, or download the `.hpi`
+from the [plugin site](https://plugins.jenkins.io/label-linked-jobs/) and upload it under
+**Manage Jenkins > Plugins > Advanced settings > Deploy Plugin**.
+
+The plugin needs Jenkins 2.580.1 or newer. Matrix Project, Parameterized Trigger and NodeLabel Parameter are optional:
+the plugin uses them when they are installed.
+
+## Usage
+
+### Labels Dashboard
+
+Open **Labels Dashboard** from the label icon in the Jenkins header, or go to `/labelsdashboard/`.
+
+![Labels Dashboard](docs/images/labels-dashboard.png)
+
+- **Labels** and **Agents** list how many jobs use each label and agent, including triggered jobs and jobs that use it
+  as the default value of a Label parameter. A red icon marks a label that no agent or cloud provides, and a yellow
+  icon marks a label that no job uses.
+- **Orphaned Jobs** lists jobs that cannot run anywhere because of their label configuration.
+- **Single-agent Jobs** lists, per agent, the jobs that can run only on that agent.
+- **Label-less jobs** lists jobs with no label. This section can be turned off in the [settings](#configuration).
+
+Click a label's job count to open its Linked Jobs page. If that page is not turned on for the label yet, the count
+links to the label's Configure page instead (see below).
+
+### Linked Jobs for a label
+
+The Linked Jobs page of a label is turned on per label. Open the label (for example from the Labels Dashboard),
+click **Configure**, check **Activate plugin to list projects linked to this label**, and save.
+
+![Activate the plugin on a label](docs/images/label-configure.png)
+
+A **Linked Jobs** link then appears in the label's side panel. It lists the jobs that use the label, grouped by their
+label expression, with the agents that match each expression.
+
+![Linked Jobs for a label](docs/images/label-linked-jobs.png)
+
+### Linked Jobs for an agent
+
+Every agent has a **Linked Jobs** link in its side panel, with no setup needed. It shows the agent's labels, the jobs
+that can run on it, and the jobs that can run only on this agent.
+
+![Linked Jobs for an agent](docs/images/agent-linked-jobs.png)
 
 ## Configuration
 
 The settings are on their own page: **Manage Jenkins > Label Linked Jobs**. Users with Overall/Manage can change
 them; users with Overall/SystemRead see them read-only. The page also links to the Labels Dashboard.
+
+![Label Linked Jobs settings](docs/images/settings.png)
 
 | Setting | What it does |
 | --- | --- |
@@ -125,15 +186,16 @@ Example response:
       "jobsWithLabelDefaultValueCount": 0,
       "triggeredJobs": [],
       "triggeredJobsCount": 0,
-      "labelURL": "label/master/",
+      "labelURL": "label/built-in/",
       "name": "Jenkins",
-      "nodeURL": "computer/(master)/"
+      "nodeURL": "computer/(built-in)/"
     }
   ]
 }
 ```
 
 The values shown are illustrative. Actual values depend on the Jenkins configuration.
+
 ### Response fields
 
 #### Shared fields
@@ -171,14 +233,15 @@ These fields appear in every object of both `labels` and `nodes`.
 
 ## Contributing
 
-Contributions are what make the open source community such an amazing place to learn, 
-inspire, and create. Any contributions you make are **greatly appreciated**.
+Contributions are welcome. See the Jenkins [contribution guidelines](https://github.com/jenkinsci/.github/blob/master/CONTRIBUTING.md),
+and open an [issue](https://github.com/jenkinsci/label-linked-jobs-plugin/issues) to discuss larger changes first.
 
-1.  Fork the Project
-2.  Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3.  Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4.  Push to the Branch (`git push origin feature/AmazingFeature`)
-5.  Open a Pull Request
+To build and try the plugin locally (JDK 21 or newer):
+
+```bash
+mvn clean verify     # build, run the tests and the static checks
+mvn hpi:run          # start Jenkins with the plugin at http://localhost:8080/jenkins/
+```
 
 ## License
 
