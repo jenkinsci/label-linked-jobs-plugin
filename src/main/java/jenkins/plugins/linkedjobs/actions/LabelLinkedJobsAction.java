@@ -70,7 +70,7 @@ public class LabelLinkedJobsAction extends AbstractLinkedJobsAction {
     public List<Cloud> getProvisioningClouds() {
         List<Cloud> provisioningClouds = new ArrayList<Cloud>();
         for (Cloud c : Jenkins.get().clouds) {
-            if (new Cloud.CloudState(label, 0)) {
+            if (c.canProvision(new Cloud.CloudState(label, 0))) {
                 provisioningClouds.add(c);
             }
         }
