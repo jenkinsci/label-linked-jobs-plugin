@@ -1,10 +1,21 @@
 package jenkins.plugins.linkedjobs.helpers;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import hudson.model.AbstractProject;
+import hudson.model.FreeStyleProject;
+import hudson.model.Label;
+import hudson.model.ParametersDefinitionProperty;
+import java.util.HashMap;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 
+@WithJenkins
 public class TriggeredJobsHelperTest {
 
     @Test
@@ -20,5 +31,56 @@ public class TriggeredJobsHelperTest {
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" $myMACRO "));
         assertTrue(TriggeredJobsHelper.isSupportedLabel(" $ myMacro "));
         assertFalse(TriggeredJobsHelper.isSupportedLabel("$BUILDNUMBER"));
+    }
+
+    @Test
+    void testJobWithDuplicateDefaultLabels(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("example-job");
+
+        job.addProperty(new ParametersDefinitionProperty(
+                new LabelParameterDefinition("LABEL_1", "", "foo"),
+                new LabelParameterDefinition("LABEL_2", "", "foo")));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabel("foo")));
+    }
+
+    @Test
+    void testJobWithDifferentDefaultLabels(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("example-job");
+
+        job.addProperty(new ParametersDefinitionProperty(
+                new LabelParameterDefinition("LABEL_1", "", "foo"),
+                new LabelParameterDefinition("LABEL_2", "", "bar")));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabel("foo")));
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabel("bar")));
+    }
+
+    @Test
+    void testDifferentJobsWithSameDefaultLabel(JenkinsRule j) throws Exception {
+        FreeStyleProject firstJob = j.createFreeStyleProject("first-job");
+        FreeStyleProject secondJob = j.createFreeStyleProject("second-job");
+
+        firstJob.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "foo")));
+
+        secondJob.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "foo")));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        List<AbstractProject<?, ?>> jobs = jobsByDefaultLabel.get(j.jenkins.getLabel("foo"));
+
+        assertEquals(2, jobs.size());
+        assertTrue(jobs.contains(firstJob));
+        assertTrue(jobs.contains(secondJob));
     }
 }
