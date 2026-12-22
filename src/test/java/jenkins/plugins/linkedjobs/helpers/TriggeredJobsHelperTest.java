@@ -20,5 +20,8 @@ public class TriggeredJobsHelperTest {
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" $myMACRO "));
         assertTrue(TriggeredJobsHelper.isSupportedLabel(" $ myMacro "));
         assertFalse(TriggeredJobsHelper.isSupportedLabel("$BUILDNUMBER"));
+        // A macro after a literal dollar is still a macro; only a dollar followed by a name character starts one
+        assertFalse(TriggeredJobsHelper.isSupportedLabel("a$ && $FOO"));
+        assertTrue(TriggeredJobsHelper.isSupportedLabel("a$ && $ FOO"));
     }
 }
