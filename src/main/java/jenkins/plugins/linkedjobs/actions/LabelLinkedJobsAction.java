@@ -69,8 +69,8 @@ public class LabelLinkedJobsAction extends AbstractLinkedJobsAction {
     // clouds that can provision this atomic label
     public List<Cloud> getProvisioningClouds() {
         List<Cloud> provisioningClouds = new ArrayList<Cloud>();
-        for (Cloud c : Jenkins.getInstance().clouds) {
-            if (c.canProvision(label)) {
+        for (Cloud c : Jenkins.get().clouds) {
+            if (new Cloud.CloudState(label, 0)) {
                 provisioningClouds.add(c);
             }
         }
