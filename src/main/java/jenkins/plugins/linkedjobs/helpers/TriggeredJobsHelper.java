@@ -61,15 +61,19 @@ public class TriggeredJobsHelper {
                             jobsForThisLabel = new ArrayList<AbstractProject<?, ?>>();
                             jobsByDefaultLabel.put(label, jobsForThisLabel);
                         }
-                        jobsForThisLabel.add(job);
+                        if (!jobsForThisLabel.contains(job)) {
+                            jobsForThisLabel.add(job);
+                        }
                     }
                 }
             }
         }
     }
 
-    // list all jobs that are triggered by other jobs, for which configuration makes use of
-    // NodeLabel Parameter Plugin and Parameterized Trigger Plugin to override 'on the fly'
+    // list all jobs that are triggered by other jobs, for which configuration makes
+    // use of
+    // NodeLabel Parameter Plugin and Parameterized Trigger Plugin to override 'on
+    // the fly'
     // the label parameter of the triggered job
     public static void populateTriggeredJobs(
             HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobsByLabel) {
@@ -105,7 +109,8 @@ public class TriggeredJobsHelper {
                                     triggeredJobs,
                                     triggeringJob);
                         } else if (parameter instanceof PredefinedBuildParameters) {
-                            // do something with predefined parameters, that could be labels in triggered jobs
+                            // do something with predefined parameters, that could be labels in triggered
+                            // jobs
                             // configuration
                             try {
                                 Properties p = new Properties();
@@ -209,7 +214,8 @@ public class TriggeredJobsHelper {
         if (strLabel == null) {
             return false;
         }
-        // if label contains a macro, ignore it altogether. It could be complicated, or even impossible
+        // if label contains a macro, ignore it altogether. It could be complicated, or
+        // even impossible
         // to expand the macro without being in the context of a build
         // see JENKINS-27588
 
