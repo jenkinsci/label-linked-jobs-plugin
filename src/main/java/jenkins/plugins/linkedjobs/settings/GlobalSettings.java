@@ -31,7 +31,7 @@ import jenkins.model.GlobalConfigurationCategory;
 import net.sf.json.JSONObject;
 import org.jenkinsci.Symbol;
 import org.kohsuke.stapler.DataBoundSetter;
-import org.kohsuke.stapler.StaplerRequest;
+import org.kohsuke.stapler.StaplerRequest2;
 
 /**
  * The role of this class is to act as a central point for all things related to the
@@ -96,7 +96,7 @@ public class GlobalSettings extends GlobalConfiguration {
     }
 
     @Override
-    public boolean configure(StaplerRequest req, JSONObject formData) throws FormException {
+    public boolean configure(StaplerRequest2 req, JSONObject formData) throws FormException {
         // To persist global configuration information,
         // set that to properties and call save().
         detailedView = formData.getBoolean("detailedView");

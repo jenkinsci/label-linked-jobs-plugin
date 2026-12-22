@@ -35,13 +35,13 @@ public class TriggeredJobsHelper {
     public static void populateJobsWithLabelDefaultValue(
             HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel) {
 
-        if (Jenkins.getInstance().getPlugin("parameterized-trigger") == null
-                || Jenkins.getInstance().getPlugin("nodelabelparameter") == null) {
+        if (Jenkins.get().getPlugin("parameterized-trigger") == null
+                || Jenkins.get().getPlugin("nodelabelparameter") == null) {
             return; // plugins not active, nothing to do
         }
 
         // scan through all jobs defined on this jenkins instance
-        for (AbstractProject<?, ?> job : Jenkins.getInstance().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             // scan through the properties of each job
             for (JobProperty<?> property : job.getProperties().values()) {
                 if (!(property instanceof ParametersDefinitionProperty)) {
@@ -55,7 +55,7 @@ public class TriggeredJobsHelper {
                     }
                     String defaultLabel = ((LabelParameterDefinition) pdef).defaultValue;
                     if (isSupportedLabel(defaultLabel)) {
-                        Label label = Jenkins.getInstance().getLabel(defaultLabel);
+                        Label label = Jenkins.get().getLabel(defaultLabel);
                         List<AbstractProject<?, ?>> jobsForThisLabel = jobsByDefaultLabel.get(label);
                         if (jobsForThisLabel == null) {
                             jobsForThisLabel = new ArrayList<AbstractProject<?, ?>>();
@@ -74,12 +74,12 @@ public class TriggeredJobsHelper {
     public static void populateTriggeredJobs(
             HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobsByLabel) {
 
-        if (Jenkins.getInstance().getPlugin("parameterized-trigger") == null
-                || Jenkins.getInstance().getPlugin("nodelabelparameter") == null) {
+        if (Jenkins.get().getPlugin("parameterized-trigger") == null
+                || Jenkins.get().getPlugin("nodelabelparameter") == null) {
             return; // plugins not active, nothing to do
         }
 
-        for (AbstractProject<?, ?> triggeringJob : Jenkins.getInstance().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> triggeringJob : Jenkins.get().getAllItems(AbstractProject.class)) {
 
             if (!(triggeringJob instanceof Project)) {
                 continue;
@@ -182,7 +182,7 @@ public class TriggeredJobsHelper {
                     ParameterDefinition pdef = pdproperties.getParameterDefinition(strParameterName);
                     if (pdef != null && (pdef instanceof LabelParameterDefinition)) {
                         // yes, and it's a Label parameter!
-                        Label label = Jenkins.getInstance().getLabel(strParameterValue);
+                        Label label = Jenkins.get().getLabel(strParameterValue);
                         // let's store it in our result
                         HashMap<AbstractProject<?, ?>, TriggeredJob> jobsTriggeredByCurrentLabel =
                                 triggeredJobsByLabel.get(label);
@@ -243,7 +243,7 @@ public class TriggeredJobsHelper {
             return;
         }
 
-        Label label = Jenkins.getInstance().getLabel(strLabel);
+        Label label = Jenkins.get().getLabel(strLabel);
 
         HashMap<AbstractProject<?, ?>, TriggeredJob> jobsTriggeredByCurrentLabel = triggeredJobsByLabel.get(label);
         if (jobsTriggeredByCurrentLabel == null) {
