@@ -23,7 +23,9 @@ import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import org.apache.tools.ant.filters.StringInputStream;
+import org.jvnet.jenkins.plugins.nodelabelparameter.Constants;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.AllNodesForLabelBuildParameterFactory;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
@@ -35,8 +37,7 @@ public class TriggeredJobsHelper {
     public static void populateJobsWithLabelDefaultValue(
             HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel) {
 
-        if (Jenkins.get().getPlugin("parameterized-trigger") == null
-                || Jenkins.get().getPlugin("nodelabelparameter") == null) {
+        if (Jenkins.get().getPlugin("nodelabelparameter") == null) {
             return; // plugins not active, nothing to do
         }
 
@@ -50,6 +51,23 @@ public class TriggeredJobsHelper {
 
                 // this job is 'parameterized', loop through its parameters list
                 for (ParameterDefinition pdef : ((ParametersDefinitionProperty) property).getParameterDefinitions()) {
+                    if (pdef instanceof NodeParameterDefinition) {
+                        List<String> agents = ((NodeParameterDefinition) pdef).getDefaultSlaves();
+                        if (agents != null) {
+                            for (String agent : agents) {
+                                if (agent.isEmpty() || Constants.ALL_NODES.equals(agent)) {
+                                    continue;
+                                }
+                                Label label = Jenkins.get().getLabelAtom(agent);
+                                List<AbstractProject<?, ?>> jobs =
+                                        jobsByDefaultLabel.computeIfAbsent(label, key -> new ArrayList<>());
+                                if (!jobs.contains(job)) {
+                                    jobs.add(job);
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     if (!(pdef instanceof LabelParameterDefinition)) {
                         continue;
                     }

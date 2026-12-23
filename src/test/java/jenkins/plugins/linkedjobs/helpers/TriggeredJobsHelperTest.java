@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.node.AllNodeEligibility;
 
 @WithJenkins
 public class TriggeredJobsHelperTest {
@@ -85,5 +87,21 @@ public class TriggeredJobsHelperTest {
         assertEquals(2, jobs.size());
         assertTrue(jobs.contains(firstJob));
         assertTrue(jobs.contains(secondJob));
+    }
+
+    @Test
+    void testJobWithNodeParameterDefaultAgents(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("example-job");
+        List<String> agents = List.of("agent1", "my agent");
+
+        job.addProperty(new ParametersDefinitionProperty(new NodeParameterDefinition(
+                "NODE", "", agents, agents, "multiSelectionDisallowed", new AllNodeEligibility())));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("agent1")));
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("my agent")));
     }
 }
