@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import org.apache.tools.ant.filters.StringInputStream;
@@ -28,6 +30,7 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.AllNode
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 public class TriggeredJobsHelper {
+    private static final Logger LOGGER = Logger.getLogger(TriggeredJobsHelper.class.getName());
 
     // list all jobs that are "parameterized", and for which at least one of the
     // parameter is a Label parameter from the NodeLabelParameter plugin.
@@ -108,30 +111,29 @@ public class TriggeredJobsHelper {
                                     ((NodeLabelBuildParameter) parameter).nodeLabel,
                                     triggeredJobs,
                                     triggeringJob);
-                        } else if (parameter instanceof PredefinedBuildParameters) {
-                            // do something with predefined parameters, that could be labels in triggered
-                            // jobs
-                            // configuration
-                            try {
-                                Properties p = new Properties();
-                                StringInputStream inputStream =
-                                        new StringInputStream(((PredefinedBuildParameters) parameter).getProperties());
+                        } else if (parameter instanceof PredefinedBuildParameters predefined) {
+                            // Predefined parameters can supply labels to downstream jobs.
+                            Properties p = new Properties();
+                            try (StringInputStream inputStream = new StringInputStream(predefined.getProperties())) {
                                 p.load(inputStream);
-
-                                // remove all potentially unacceptable label (because of macro/token usage)
-                                Set<Object> keysSet = p.keySet();
-                                for (Iterator<Object> ite = keysSet.iterator(); ite.hasNext(); ) {
-                                    String key = (String) ite.next();
-                                    if (!isSupportedLabel(p.getProperty(key))) {
-                                        ite.remove();
-                                    }
-                                }
-                                addTriggeredJobsByPredefinedParameters(
-                                        triggeredJobsByLabel, p, triggeredJobs, triggeringJob);
-                                inputStream.close();
-                            } catch (IOException ioe) {
-                                // TODO: log exception?
+                            } catch (IOException | IllegalArgumentException e) {
+                                LOGGER.log(
+                                        Level.WARNING,
+                                        "Skipping malformed predefined parameters in job {0}",
+                                        triggeringJob.getFullName());
+                                continue;
                             }
+
+                            // remove all potentially unacceptable label (because of macro/token usage)
+                            Set<Object> keysSet = p.keySet();
+                            for (Iterator<Object> ite = keysSet.iterator(); ite.hasNext(); ) {
+                                String key = (String) ite.next();
+                                if (!isSupportedLabel(p.getProperty(key))) {
+                                    ite.remove();
+                                }
+                            }
+                            addTriggeredJobsByPredefinedParameters(
+                                    triggeredJobsByLabel, p, triggeredJobs, triggeringJob);
                         }
                     }
 
