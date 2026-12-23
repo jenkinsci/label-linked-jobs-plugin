@@ -39,12 +39,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
 import jenkins.plugins.linkedjobs.model.NodeData;
@@ -62,7 +62,6 @@ import org.kohsuke.stapler.export.ExportedBean;
 public class LabelDashboardAction implements RootAction {
 
     // see getRefresh
-    private boolean m_onlyExclusiveNodes;
     private HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> m_triggeredJobsByLabel;
     private HashMap<Label, List<AbstractProject<?, ?>>> m_jobsByDefaultLabel;
 
@@ -96,8 +95,6 @@ public class LabelDashboardAction implements RootAction {
     // index.jelly. Its result is not directly used, but it allows to 'refresh' the value
     // of several LabelDashboardAction instance variables, used in other get* functions below
     public boolean getRefresh() {
-
-        m_onlyExclusiveNodes = getOnlyExclusiveNodes();
 
         m_triggeredJobsByLabel = new HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>>();
         TriggeredJobsHelper.populateTriggeredJobs(m_triggeredJobsByLabel);
@@ -243,20 +240,12 @@ public class LabelDashboardAction implements RootAction {
      * This function scans all nodes to determine if at least one is in non-exclusive mode,
      * meaning it can be used to run jobs with no labels.
      * If there is no such node, jobs without labels can't be run at all
+     * Nodes without executors are ignored, as they never run any job.
      * @return true only if all nodes are set to Mode.EXCLUSIVE
      */
     public static boolean getOnlyExclusiveNodes() {
-        Jenkins jenkins = Jenkins.get();
-        if (!Node.Mode.EXCLUSIVE.equals(jenkins.getMode())) {
-            return false;
-        }
-        Iterator<Node> i = jenkins.getNodes().iterator();
-        while (i.hasNext()) {
-            if (!Node.Mode.EXCLUSIVE.equals(i.next().getMode())) {
-                return false;
-            }
-        }
-        return true;
+        return !NodesHelper.getNodesWithExecutors().isEmpty()
+                && NodesHelper.getNodesFor(null).isEmpty();
     }
 
     // JENKINS-25163 - Add list of jobs that do not have a label
@@ -288,32 +277,16 @@ public class LabelDashboardAction implements RootAction {
      * it will remain stuck in the queue as no node can run it
      */
     private boolean isOrphanedLabel(Label label) {
-        if (label == null) {
-            // if job.getAssignedLabel is null then the job can run
-            // anywhere, so we're fine...
-            if (m_onlyExclusiveNodes) {
-                // ... except if all nodes are in exclusive mode!
-                // JENKINS-25188 - Orphaned jobs do not show jobs without label when all nodes set to Label restrictions
-                return true;
-            }
+        // for jobs without a label, this looks for a node that is not in exclusive mode
+        // JENKINS-25188 - Orphaned jobs do not show jobs without label when all nodes set to Label restrictions
+        if (!NodesHelper.getNodesFor(label).isEmpty()) {
             return false;
-        }
-        Jenkins jenkins = Jenkins.get();
-        if (label.matches(jenkins)) {
-            // this job can run on the master, skip it
-            return false;
-        }
-
-        for (Node node : jenkins.getNodes()) {
-            if (label.matches(node)) {
-                // this label can run on this node... label is not orphaned!
-                return false;
-            }
         }
 
         // JENKINS-32445, also look for clouds that could support this label
+        // the label is null for jobs without a label, same as when Jenkins itself asks the clouds
         for (Cloud c : Jenkins.get().clouds) {
-            if (c.canProvision(label)) {
+            if (c.canProvision(new Cloud.CloudState(label, 0))) {
                 return false;
             }
         }
@@ -373,31 +346,8 @@ public class LabelDashboardAction implements RootAction {
      * @return a non-null Node if this and only this node can run jobs configured with label
      */
     private Node isSingleNode(Label label) {
-        Node node = null;
-        Jenkins jenkins = Jenkins.get();
-        if (label.matches(jenkins)) {
-            node = jenkins;
-        }
-
-        Iterator<Node> i = jenkins.getNodes().iterator();
-        while (i.hasNext()) {
-            Node iNode = i.next();
-            if (label.matches(iNode)) {
-                if (node == null) {
-                    // that's the first node this job can run on
-                    // let's continue the loop
-                    node = iNode;
-                } else {
-                    // this job can already run on one node
-                    // that's the second node, so we won't keep
-                    // track of it. Indicate it by setting node to null
-                    node = null;
-                    // and get out of the loop
-                    break;
-                }
-            }
-        }
-        return node;
+        List<Node> nodes = NodesHelper.getNodesFor(label);
+        return nodes.size() == 1 ? nodes.get(0) : null;
     }
 
     // this function finds all jobs that can run on only one node
