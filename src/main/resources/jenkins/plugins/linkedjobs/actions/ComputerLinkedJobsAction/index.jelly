@@ -71,7 +71,7 @@ THE SOFTWARE.
                     <j:if test="${!it.detailedView  and !empty(group.jobs)}">
                       <div class="llj__list">
                         <j:forEach var="job" items="${group.jobs}">
-                          <span><a href="${job.absoluteUrl}">${job.name}</a></span>
+                          <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
                         </j:forEach>
                       </div>
                     </j:if>
@@ -82,8 +82,8 @@ THE SOFTWARE.
                           <div class="llj__list">
                             <j:forEach var="triggeredjob" items="${group.triggeredJobs}">
                               <span class="llj__list--item">
-                                <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.name}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
-                                <a href="${triggeringJob.absoluteUrl}">${triggeringJob.name}</a>
+                                <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.fullDisplayName}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
+                                <a href="${triggeringJob.absoluteUrl}">${triggeringJob.fullDisplayName}</a>
                               </j:forEach>)
                               </span>
                             </j:forEach>
@@ -95,7 +95,7 @@ THE SOFTWARE.
                         <div>${%DefaultValueJobsHeading}
                           <div class="llj__list">
                             <j:forEach var="job" items="${group.jobsWithLabelDefaultValue}">
-                              <span><a href="${job.absoluteUrl}">${job.name}</a></span>
+                              <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
                             </j:forEach>
                           </div>
                         </div>
@@ -129,7 +129,7 @@ THE SOFTWARE.
                       <j:if test="${!it.detailedView  &amp;&amp; !empty(group.jobs)}">
                         <div class="llj__list">
                           <j:forEach var="job" items="${group.jobs}">
-                            <a href="${job.absoluteUrl}">${job.name}</a>
+                            <a href="${job.absoluteUrl}">${job.fullDisplayName}</a>
                           </j:forEach>
                         </div>
                       </j:if>
@@ -140,8 +140,8 @@ THE SOFTWARE.
                             <div class="llj__list">
                               <j:forEach var="triggeredjob" items="${group.triggeredJobs}">
                                 <span class="llj__list--item">
-                                  <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.name}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
-                                  <a href="${triggeringJob.absoluteUrl}">${triggeringJob.name}</a>
+                                  <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.fullDisplayName}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
+                                  <a href="${triggeringJob.absoluteUrl}">${triggeringJob.fullDisplayName}</a>
                                   </j:forEach>)
                                 </span>
                               </j:forEach>
@@ -153,7 +153,7 @@ THE SOFTWARE.
                           <div>${%ByDefaultValueHeading}
                             <div class="llj__list">
                               <j:forEach var="job" items="${group.jobsWithLabelDefaultValue}" varStatus="loopStatus">
-                                <span><a href="${job.absoluteUrl}">${job.name}</a></span>
+                                <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
                               </j:forEach>
                             </div>
                           </div>

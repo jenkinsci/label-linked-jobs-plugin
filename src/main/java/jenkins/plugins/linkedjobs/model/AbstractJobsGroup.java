@@ -27,6 +27,7 @@ package jenkins.plugins.linkedjobs.model;
 import hudson.model.AbstractProject;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import org.kohsuke.stapler.export.Exported;
 import org.kohsuke.stapler.export.ExportedBean;
@@ -59,6 +60,9 @@ public abstract class AbstractJobsGroup {
         jobsWithLabelDefaultValue.addAll(jobs);
     }
 
+    private static final Comparator<AbstractProject<?, ?>> JOB_NAME_COMPARATOR =
+            Comparator.comparing(AbstractProject::getFullDisplayName);
+
     // ************************************************
     // functions used to render display in index.jelly
     // ************************************************
@@ -75,6 +79,8 @@ public abstract class AbstractJobsGroup {
 
     // return the number of jobs that uses this labelAtom or node's labelAtom
     // as (part of) their default value for a Label parameter
+
+
     @Exported
     public int getJobsWithLabelDefaultValueCount() {
         return jobsWithLabelDefaultValue.size();
@@ -82,16 +88,20 @@ public abstract class AbstractJobsGroup {
 
     @Exported
     public List<AbstractProject<?, ?>> getJobs() {
+        jobs.sort(JOB_NAME_COMPARATOR);
         return jobs;
     }
 
     @Exported
     public List<TriggeredJob> getTriggeredJobs() {
+        triggeredJobs.sort(Comparator.comparing(
+                triggeredJob -> triggeredJob.getTriggeredJob().getFullDisplayName()));
         return triggeredJobs;
     }
 
     @Exported
     public List<AbstractProject<?, ?>> getJobsWithLabelDefaultValue() {
+        jobsWithLabelDefaultValue.sort(JOB_NAME_COMPARATOR);
         return jobsWithLabelDefaultValue;
     }
 
