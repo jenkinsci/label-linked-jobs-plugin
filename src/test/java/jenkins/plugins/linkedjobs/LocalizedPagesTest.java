@@ -26,8 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import hudson.model.Computer;
+import hudson.matrix.AxisList;
+import hudson.matrix.LabelAxis;
+import hudson.matrix.MatrixProject;
+import jenkins.plugins.linkedjobs.actions.LabelDashboardAction;
 import hudson.model.Descriptor;
 import hudson.model.FreeStyleProject;
 import hudson.model.Item;
@@ -275,6 +278,44 @@ public class LocalizedPagesTest {
                 "Save",
                 "Apply");
         assertNoRawKey(text);
+    }
+
+    @Test
+    void matrixLabelAxisValuesAreIncludedInDashboard(JenkinsRule j) throws Exception {
+        // An agent can run the "linux" configuration.
+        j.createSlave("linux-agent", "linux", null);
+
+        // Create a matrix job with one available and one unavailable label.
+        MatrixProject matrix = j.createProject(MatrixProject.class, "matrix-job");
+        matrix.setAxes(new AxisList(
+                new LabelAxis("label", List.of("linux", "missing"))));
+        // Refresh the dashboard's cached information.
+        LabelDashboardAction dashboard =
+                j.jenkins.getExtensionList(LabelDashboardAction.class).get(0);
+        dashboard.getRefresh();
+
+        // Both matrix label-axis values should appear in the dashboard.
+        assertTrue(
+                dashboard.getLabelsData().stream()
+                        .anyMatch(data -> data.getLabel().equals("linux")
+                                && data.getJobs().contains(matrix)),
+                "The available matrix label should be associated with the matrix job");
+
+        assertTrue(
+                dashboard.getLabelsData().stream()
+                        .anyMatch(data -> data.getLabel().equals("missing")
+                                && data.getJobs().contains(matrix)),
+                "The unavailable matrix label should be associated with the matrix job");
+
+        // The matrix job has a configuration that cannot run anywhere.
+        assertTrue(
+                dashboard.getOrphanedJobs().contains(matrix),
+                "A matrix job with an unavailable label-axis value should be orphaned");
+
+        // The matrix job does have labels, so it should not be listed as label-less.
+        assertFalse(
+                dashboard.getJobsWithNoLabels().contains(matrix),
+                "A matrix job with label-axis values should not be listed as label-less");
     }
 
     /**

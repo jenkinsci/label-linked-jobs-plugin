@@ -65,7 +65,6 @@ public class LabelDashboardAction implements RootAction {
     private boolean m_onlyExclusiveNodes;
     private HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> m_triggeredJobsByLabel;
     private HashMap<Label, List<AbstractProject<?, ?>>> m_jobsByDefaultLabel;
-
     public String getIconFileName() {
         return "symbol-pricetags-outline plugin-ionicons-api";
     }
@@ -155,85 +154,83 @@ public class LabelDashboardAction implements RootAction {
      * It ignores nodes' self labels, that are managed by getNodesData()
      * @return a list of LabelAtomData
      */
-    public List<LabelAtomData> getLabelsData() {
-        HashMap<LabelAtom, LabelAtomData> tmpResult = new HashMap<LabelAtom, LabelAtomData>();
 
-        // build a list of all the nodes self labels
-        HashSet<LabelAtom> nodesSelfLabels = new HashSet<LabelAtom>();
+    public List<LabelAtomData> getLabelsData() {
+        HashMap<LabelAtom, LabelAtomData> tmpResult = new HashMap<>();
+
+        // Build a list of all the nodes' self labels.
+        HashSet<LabelAtom> nodesSelfLabels = new HashSet<>();
         nodesSelfLabels.add(Jenkins.get().getSelfLabel());
+
         for (Node node : Jenkins.get().getNodes()) {
             nodesSelfLabels.add(node.getSelfLabel());
         }
 
-        // This loop is directly inspired from hudson.model.Label.getTiedJobs()
-        // List all LabelAtom used by all jobs, except nodes self labels that are
-        // processed in getNodesData()
+        // List all LabelAtoms used by all jobs, except node self labels.
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             if (!(job instanceof TopLevelItem)) {
                 continue;
             }
-            Label assignedLabel = job.getAssignedLabel();
-            if (assignedLabel == null) {
-                // should we do something particular for jobs with no labels?
-                continue;
-            }
 
-            for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
-                if (nodesSelfLabels.contains(labelAtom)) {
-                    // skip label that corresponds to a node name
-                    // see getNodesData()
+            for (Label assignedLabel : job.getRelevantLabels()) {
+                if (assignedLabel == null) {
                     continue;
                 }
-                if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
+
+                for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
+                    if (nodesSelfLabels.contains(labelAtom)) {
+                        continue;
+                    }
+
+                    LabelAtomData labelData =
+                            tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
+
+                    if (!labelData.getJobs().contains(job)) {
+                        labelData.addJob(job);
+                    }
                 }
-                tmpResult.get(labelAtom).addJob(job);
             }
         }
 
-        // then browse list of triggered jobs
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
+        // Then browse the list of triggered jobs.
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry
+                : m_triggeredJobsByLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (nodesSelfLabels.contains(labelAtom)) {
-                    // skip label that corresponds to a node name
-                    // see getNodesData()
                     continue;
                 }
-                if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
-                }
-                tmpResult.get(labelAtom).addTriggeredJobs(entry.getValue().values());
+
+                LabelAtomData labelData =
+                        tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
+                labelData.addTriggeredJobs(entry.getValue().values());
             }
         }
 
-        // then browse list of jobs with default values for a Label parameter
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
+        // Then browse jobs with default values for a Label parameter.
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry
+                : m_jobsByDefaultLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (nodesSelfLabels.contains(labelAtom)) {
-                    // skip label that corresponds to a node name
-                    // see getNodesData()
                     continue;
                 }
-                if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
-                }
-                tmpResult.get(labelAtom).addJobsWithDefaultValue(entry.getValue());
+
+                LabelAtomData labelData =
+                        tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
+                labelData.addJobsWithDefaultValue(entry.getValue());
             }
         }
 
-        // list all LabelAtom defined by all nodes, including Jenkins master node,
-        // but ignore nodes' self labels. See listNodeLabels()
+        // List all LabelAtoms defined by all nodes.
         listNodeLabels(nodesSelfLabels, tmpResult, Jenkins.get());
+
         for (Node node : Jenkins.get().getNodes()) {
             listNodeLabels(nodesSelfLabels, tmpResult, node);
         }
 
-        // list all available labels defined by all clouds' templates.
+        // List all available labels defined by cloud templates.
         listCloudTemplateLabels(tmpResult);
 
-        ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>();
-        result.addAll(tmpResult.values());
-        // sort labels alphabetically by name
+        ArrayList<LabelAtomData> result = new ArrayList<>(tmpResult.values());
         Collections.sort(result);
         return result;
     }
@@ -261,26 +258,32 @@ public class LabelDashboardAction implements RootAction {
 
     // JENKINS-25163 - Add list of jobs that do not have a label
     // this function returns all jobs that have no associated label(s)
+
     public List<AbstractProject<?, ?>> getJobsWithNoLabels() {
-        ArrayList<AbstractProject<?, ?>> noLabelsJobs = new ArrayList<AbstractProject<?, ?>>();
+        ArrayList<AbstractProject<?, ?>> noLabelsJobs = new ArrayList<>();
+
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             if (!(job instanceof TopLevelItem)) {
-                // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
-            Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
+
+            Set<Label> relevantLabels = job.getRelevantLabels();
+
+            if (relevantLabels.isEmpty()
+                    || relevantLabels.stream().allMatch(label -> label == null)) {
                 noLabelsJobs.add(job);
             }
         }
-        // sort list by jobs names
+
         Collections.sort(noLabelsJobs, new Comparator<AbstractProject<?, ?>>() {
             public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
                 return o1.getName().compareTo(o2.getName());
             }
         });
+
         return noLabelsJobs;
     }
+
 
     /**
      * @param label the label to test
@@ -347,26 +350,29 @@ public class LabelDashboardAction implements RootAction {
 
     // this function finds all jobs that can't run on any nodes
     // because of labels (mis-)configuration
+
     public List<AbstractProject<?, ?>> getOrphanedJobs() {
-        ArrayList<AbstractProject<?, ?>> orphanedJobs = new ArrayList<AbstractProject<?, ?>>();
+        ArrayList<AbstractProject<?, ?>> orphanedJobs = new ArrayList<>();
+
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             if (!(job instanceof TopLevelItem)) {
-                // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
 
-            if (isOrphanedLabel(job.getAssignedLabel())) {
+            if (job.getRelevantLabels().stream().anyMatch(this::isOrphanedLabel)) {
                 orphanedJobs.add(job);
             }
         }
-        // sort list by jobs names
+
         Collections.sort(orphanedJobs, new Comparator<AbstractProject<?, ?>>() {
             public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
                 return o1.getName().compareTo(o2.getName());
             }
         });
+
         return orphanedJobs;
     }
+
 
     /**
      * @param label
@@ -403,126 +409,127 @@ public class LabelDashboardAction implements RootAction {
     // this function finds all jobs that can run on only one node
     // because of labels (mis-)configuration, thus with a non-redundancy
     // issue
+
     public List<NodeData> getSingleNodeJobs() {
-        HashMap<Node, NodeData> tmpResult = new HashMap<Node, NodeData>();
+        HashMap<Node, NodeData> tmpResult = new HashMap<>();
 
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             if (!(job instanceof TopLevelItem)) {
-                // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
 
-            // switch to a loop on job.getRelevantLabels() ?
-            // that would make it applicable for hudson.matrix.MatrixProject.
-            // On the other hand, maybe we could ignore MatrixProject and
-            // try to process hudson.matrix.MatrixConfiguration, which are NOT TopLevelItem
-            // but are apparently part of the getAllItems loop
-            Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
-                // if job.getAssignedLabel is null then the job can run
-                // anywhere, so we're fine - that is, assuming there's more
-                // than one node/slave in the infra
-                continue;
-            }
-
-            Node node = isSingleNode(jobLabel);
-            // that fact that the job can run on a single-node
-            // is indicated by node being not null
-            if (node != null) {
-                if (!tmpResult.containsKey(node)) {
-                    tmpResult.put(node, new NodeData(node));
+            for (Label jobLabel : job.getRelevantLabels()) {
+                if (jobLabel == null) {
+                    continue;
                 }
-                tmpResult.get(node).addJob(job);
+
+                Node node = isSingleNode(jobLabel);
+
+                if (node != null) {
+                    NodeData nodeData =
+                            tmpResult.computeIfAbsent(node, NodeData::new);
+
+                    if (!nodeData.getJobs().contains(job)) {
+                        nodeData.addJob(job);
+                    }
+                }
             }
         }
 
-        // then scan the list of triggered jobs
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
+        // Then scan the list of triggered jobs.
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry
+                : m_triggeredJobsByLabel.entrySet()) {
             Node node = isSingleNode(entry.getKey());
+
             if (node != null) {
-                if (!tmpResult.containsKey(node)) {
-                    tmpResult.put(node, new NodeData(node));
-                }
-                tmpResult.get(node).addTriggeredJobs(entry.getValue().values());
+                tmpResult.computeIfAbsent(node, NodeData::new)
+                        .addTriggeredJobs(entry.getValue().values());
             }
         }
 
-        // then scan the list of jobs using default value for their Label parameter
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
+        // Then scan jobs using default values for their Label parameter.
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry
+                : m_jobsByDefaultLabel.entrySet()) {
             Node node = isSingleNode(entry.getKey());
+
             if (node != null) {
-                if (!tmpResult.containsKey(node)) {
-                    tmpResult.put(node, new NodeData(node));
-                }
-                tmpResult.get(node).addJobsWithDefaultValue(entry.getValue());
+                tmpResult.computeIfAbsent(node, NodeData::new)
+                        .addJobsWithDefaultValue(entry.getValue());
             }
         }
 
-        ArrayList<NodeData> result = new ArrayList<NodeData>(tmpResult.size());
-        result.addAll(tmpResult.values());
-        // sort list by node names
+        ArrayList<NodeData> result = new ArrayList<>(tmpResult.values());
         Collections.sort(result);
         return result;
     }
+
 
     /**
      * This function scans all jobs to find those that are
      * using nodes' self labels
      * @return a collection of NodeData
      */
-    public Collection<NodeData> getNodesData() {
-        HashMap<LabelAtom, NodeData> tmpResult = new HashMap<LabelAtom, NodeData>();
 
-        // prefill the results with all nodes
+    public Collection<NodeData> getNodesData() {
+        HashMap<LabelAtom, NodeData> tmpResult = new HashMap<>();
+
+        // Prefill the results with all nodes.
         tmpResult.put(Jenkins.get().getSelfLabel(), new NodeData(Jenkins.get()));
+
         for (Node node : Jenkins.get().getNodes()) {
             tmpResult.put(node.getSelfLabel(), new NodeData(node));
         }
 
-        // This loop is directly inspired from hudson.model.Label.getTiedJobs()
-        // Find all jobs that are using directly some nodes' self labels
+        // Find all jobs using node self labels.
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             if (!(job instanceof TopLevelItem)) {
                 continue;
             }
 
-            Label assignedLabel = job.getAssignedLabel();
-            if (assignedLabel == null) {
-                continue;
-            }
+            for (Label assignedLabel : job.getRelevantLabels()) {
+                if (assignedLabel == null) {
+                    continue;
+                }
 
-            for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
-                    // ok, this corresponds to a node's self label. Let's use it
-                    tmpResult.get(labelAtom).addJob(job);
+                for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
+                    NodeData nodeData = tmpResult.get(labelAtom);
+
+                    if (nodeData != null && !nodeData.getJobs().contains(job)) {
+                        nodeData.addJob(job);
+                    }
                 }
             }
         }
 
-        // then scan the list of triggered jobs
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
+        // Then scan the list of triggered jobs.
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry
+                : m_triggeredJobsByLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
-                    tmpResult.get(labelAtom).addTriggeredJobs(entry.getValue().values());
+                NodeData nodeData = tmpResult.get(labelAtom);
+
+                if (nodeData != null) {
+                    nodeData.addTriggeredJobs(entry.getValue().values());
                 }
             }
         }
 
-        // then browse list of jobs with default values for a Label parameter
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
+        // Then browse jobs with default values for their Label parameter.
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry
+                : m_jobsByDefaultLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
-                    tmpResult.get(labelAtom).addJobsWithDefaultValue(entry.getValue());
+                NodeData nodeData = tmpResult.get(labelAtom);
+
+                if (nodeData != null) {
+                    nodeData.addJobsWithDefaultValue(entry.getValue());
                 }
             }
         }
 
-        ArrayList<NodeData> result = new ArrayList<NodeData>();
-        result.addAll(tmpResult.values());
-        // sort nodes alphabetically by display name
+        ArrayList<NodeData> result = new ArrayList<>(tmpResult.values());
         Collections.sort(result);
         return result;
     }
+
 
     private void listNodeLabels(
             HashSet<LabelAtom> nodesSelfLabels, HashMap<LabelAtom, LabelAtomData> result, Node node) {
