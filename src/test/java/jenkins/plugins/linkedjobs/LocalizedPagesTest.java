@@ -45,6 +45,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import jenkins.plugins.linkedjobs.extensions.LabelExtension;
+import jenkins.plugins.linkedjobs.settings.GlobalSettings;
 import org.htmlunit.html.DomElement;
 import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.Test;
@@ -115,6 +116,22 @@ public class LocalizedPagesTest {
                 "There are no single-agent jobs. Well done with your configuration!",
                 "There are no jobs with no defined label.");
         assertNoRawKey(text);
+    }
+
+    @Test
+    void condensedLabelPageUsesListStyleForEachJobGroup(JenkinsRule j) throws Exception {
+        populate(j);
+        GlobalSettings.get().setDetailedView(false);
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/linux/linkedjobs");
+
+        for (String job : List.of("build-linux", "target-linux", "param-linux")) {
+            assertFalse(
+                    page.getByXPath("//div[@class='llj__list']//a[text()='" + job + "']")
+                            .isEmpty(),
+                    job);
+        }
     }
 
     @Test
