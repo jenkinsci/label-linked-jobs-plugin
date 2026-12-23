@@ -37,7 +37,7 @@ public class TriggeredJobsHelper {
             HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel) {
 
         if (Jenkins.get().getPlugin("nodelabelparameter") == null) {
-            return; // plugins not active, nothing to do
+            return; // plugin not active, nothing to do
         }
 
         // scan through all jobs defined on this jenkins instance
