@@ -132,7 +132,7 @@ THE SOFTWARE.
                 </j:if>
                 <j:if test="${!it.dashboardOrphanedJobsDetailedView}">
                   <llj:jobsTable id="llj-orphaned-jobs" jobs="${orphanedJobs}"/>
-               </j:if>
+                </j:if>
               </j:if>
 
               <div class="llj-jobs_list__container">
