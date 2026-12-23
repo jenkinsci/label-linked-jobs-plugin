@@ -226,9 +226,8 @@ public class TriggeredJobsHelper {
             return false;
         }
 
-        // then test also the $TOKEN syntax
-        int index = strLabel.indexOf('$');
-        if (index >= 0) {
+        // then test also the $TOKEN syntax, at every position in the label
+        for (int index = strLabel.indexOf('$'); index >= 0; index = strLabel.indexOf('$', index + 1)) {
             if (index + 1 < strLabel.length()) {
                 Character nextChar = strLabel.charAt(index + 1);
                 if (('a' <= nextChar && nextChar <= 'z') || ('A' <= nextChar && nextChar <= 'Z') || nextChar == '_') {
