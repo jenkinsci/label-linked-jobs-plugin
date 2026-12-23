@@ -31,9 +31,8 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 
 public class TriggeredJobsHelper {
 
-    // list all jobs that are "parameterized", and for which at least one of the
-    // parameter is a Label parameter from the NodeLabelParameter plugin.
-    // group them by label, using the default parameter of their Label parameter
+    // list all jobs with a Label or Node parameter from the NodeLabelParameter
+    // plugin, grouped by the default label or default agents of that parameter
     public static void populateJobsWithLabelDefaultValue(
             HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel) {
 
