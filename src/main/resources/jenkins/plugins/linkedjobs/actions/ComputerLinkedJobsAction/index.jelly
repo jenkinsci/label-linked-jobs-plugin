@@ -41,7 +41,9 @@ THE SOFTWARE.
           <j:choose>
             <j:when test="${empty(labels)}">
               <l:notice title="${%AgentHasNoLabels}" icon="symbol-pricetags-outline plugin-ionicons-api">
-                <a href="../configure" class="jenkins-button"><l:icon src="symbol-add-outline plugin-ionicons-api"/>${%Configure Label}</a>
+                <j:if test="${it.owner.hasPermission(it.owner.CONFIGURE)}">
+                  <a href="../configure" class="jenkins-button"><l:icon src="symbol-add-outline plugin-ionicons-api"/>${%Configure Label}</a>
+                </j:if>
               </l:notice>
             </j:when>
             <j:otherwise>

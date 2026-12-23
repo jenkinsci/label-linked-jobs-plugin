@@ -67,10 +67,11 @@ THE SOFTWARE.
                   <j:if test="${(nodeCount == 0) &amp;&amp; ((!hasClouds) || (cloudCount == 0))}"><l:icon src="symbol-alert-circle-outline plugin-ionicons-api" class="jenkins-!-error-color icon-sm " tooltip="${%UnservedLabelTooltip}"/></j:if>
                 </td>
                 <td class="right">
-                  <j:if test="${pluginActive}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}linkedjobs">${jobCount}</a>
-                  </j:if>
-                  <j:if test="${!pluginActive}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}configure" tooltip="${%ActivateLinkedJobsTooltip}">${jobCount}</a>
-                  </j:if>
+                  <j:choose>
+                    <j:when test="${pluginActive}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}linkedjobs">${jobCount}</a></j:when>
+                    <j:when test="${app.hasPermission(app.ADMINISTER)}"><a class="jenkins-table__link" href="${rootURL}/${label.labelURL}configure" tooltip="${%ActivateLinkedJobsTooltip}">${jobCount}</a></j:when>
+                    <j:otherwise>${jobCount}</j:otherwise>
+                  </j:choose>
                 </td>
                 <td class="right">${triggeredJobCount}</td>
                 <td class="right">${jobsWithLabelDefaultValueCount}</td>
