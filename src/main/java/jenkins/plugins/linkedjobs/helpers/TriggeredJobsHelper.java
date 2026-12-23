@@ -1,6 +1,5 @@
 package jenkins.plugins.linkedjobs.helpers;
 
-import hudson.Util;
 import hudson.model.AbstractProject;
 import hudson.model.JobProperty;
 import hudson.model.Label;
@@ -93,8 +92,7 @@ public class TriggeredJobsHelper {
                 List<BlockableBuildTriggerConfig> configs = ((TriggerBuilder) builder).getConfigs();
                 for (BlockableBuildTriggerConfig config : configs) {
 
-                    List<AbstractProject> triggeredJobs =
-                            Util.filter(config.getJobs(triggeringJob.getParent(), null), AbstractProject.class);
+                    List<AbstractProject> triggeredJobs = config.getProjectList(triggeringJob.getParent(), null);
 
                     // use case one: a Parameters section
                     for (AbstractBuildParameters parameter : config.getConfigs()) {
