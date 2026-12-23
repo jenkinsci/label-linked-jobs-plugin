@@ -2,8 +2,8 @@ package jenkins.plugins.linkedjobs.model;
 
 import hudson.model.AbstractProject;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Comparator;
+import java.util.List;
 
 // POJO to represent a triggered job and the list
 // of the job(s) triggering it
@@ -29,5 +29,5 @@ public class TriggeredJob {
     public List<AbstractProject<?, ?>> getTriggeringJobs() {
         triggeringJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return triggeringJobs;
-    } 
+    }
 }

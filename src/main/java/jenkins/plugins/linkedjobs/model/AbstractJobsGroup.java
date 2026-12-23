@@ -80,7 +80,6 @@ public abstract class AbstractJobsGroup {
     // return the number of jobs that uses this labelAtom or node's labelAtom
     // as (part of) their default value for a Label parameter
 
-
     @Exported
     public int getJobsWithLabelDefaultValueCount() {
         return jobsWithLabelDefaultValue.size();
