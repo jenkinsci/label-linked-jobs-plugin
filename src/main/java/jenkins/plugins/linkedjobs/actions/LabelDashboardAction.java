@@ -147,6 +147,12 @@ public class LabelDashboardAction implements RootAction {
         return new Api(new Data(labels, nodes));
     }
 
+    private Set<Label> getJobLabels(AbstractProject<?, ?> job) {
+        Set<Label> labels = new HashSet<>(job.getRelevantLabels());
+        labels.add(job.getAssignedLabel());
+        return labels;
+    }
+
     /**
      * This function scans all jobs and all nodes of this Jenkins instance
      * to extract all LabelAtom defined. Goal is to list, per LabelAtom, all jobs
@@ -172,7 +178,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            for (Label assignedLabel : job.getRelevantLabels()) {
+            for (Label assignedLabel : getJobLabels(job)) {
                 if (assignedLabel == null) {
                     continue;
                 }
@@ -267,7 +273,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            Set<Label> relevantLabels = job.getRelevantLabels();
+            Set<Label> relevantLabels = getJobLabels(job);
 
             if (relevantLabels.isEmpty()
                     || relevantLabels.stream().allMatch(label -> label == null)) {
@@ -359,7 +365,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            if (job.getRelevantLabels().stream().anyMatch(this::isOrphanedLabel)) {
+            if (getJobLabels(job).stream().anyMatch(this::isOrphanedLabel)) {
                 orphanedJobs.add(job);
             }
         }
@@ -418,7 +424,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            for (Label jobLabel : job.getRelevantLabels()) {
+            for (Label jobLabel : getJobLabels(job)) {
                 if (jobLabel == null) {
                     continue;
                 }
@@ -486,7 +492,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            for (Label assignedLabel : job.getRelevantLabels()) {
+            for (Label assignedLabel : getJobLabels(job)) {
                 if (assignedLabel == null) {
                     continue;
                 }
