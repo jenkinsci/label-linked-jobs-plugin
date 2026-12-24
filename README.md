@@ -252,4 +252,4 @@ mvn hpi:run          # start Jenkins with the plugin at http://localhost:8080/je
 
 ## License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
+Distributed under the MIT License. See [LICENSE.txt](LICENSE.txt) for more information.

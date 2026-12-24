@@ -62,7 +62,7 @@ public abstract class AbstractLinkedJobsAction implements Action {
         HashMap<Label, JobsGroup> tmpResult = new HashMap<Label, JobsGroup>();
 
         // this loop is directly inspired from hudson.model.Label.getTiedJobs()
-        for (AbstractProject<?, ?> job : Jenkins.getInstance().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
             if (!(job instanceof TopLevelItem)) {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
