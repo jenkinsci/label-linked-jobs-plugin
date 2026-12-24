@@ -25,22 +25,22 @@ import java.util.logging.Logger;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import org.apache.tools.ant.filters.StringInputStream;
+import org.jvnet.jenkins.plugins.nodelabelparameter.Constants;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.AllNodesForLabelBuildParameterFactory;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 public class TriggeredJobsHelper {
     private static final Logger LOGGER = Logger.getLogger(TriggeredJobsHelper.class.getName());
 
-    // list all jobs that are "parameterized", and for which at least one of the
-    // parameter is a Label parameter from the NodeLabelParameter plugin.
-    // group them by label, using the default parameter of their Label parameter
+    // list all jobs with a Label or Node parameter from the NodeLabelParameter
+    // plugin, grouped by the default label or default agents of that parameter
     public static void populateJobsWithLabelDefaultValue(
             HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel) {
 
-        if (Jenkins.get().getPlugin("parameterized-trigger") == null
-                || Jenkins.get().getPlugin("nodelabelparameter") == null) {
-            return; // plugins not active, nothing to do
+        if (Jenkins.get().getPlugin("nodelabelparameter") == null) {
+            return; // plugin not active, nothing to do
         }
 
         // scan through all jobs defined on this jenkins instance
@@ -53,6 +53,23 @@ public class TriggeredJobsHelper {
 
                 // this job is 'parameterized', loop through its parameters list
                 for (ParameterDefinition pdef : ((ParametersDefinitionProperty) property).getParameterDefinitions()) {
+                    if (pdef instanceof NodeParameterDefinition) {
+                        List<String> agents = ((NodeParameterDefinition) pdef).getDefaultSlaves();
+                        if (agents != null) {
+                            for (String agent : agents) {
+                                if (agent.isEmpty() || Constants.ALL_NODES.equals(agent)) {
+                                    continue;
+                                }
+                                Label label = Jenkins.get().getLabelAtom(agent);
+                                List<AbstractProject<?, ?>> jobs =
+                                        jobsByDefaultLabel.computeIfAbsent(label, key -> new ArrayList<>());
+                                if (!jobs.contains(job)) {
+                                    jobs.add(job);
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     if (!(pdef instanceof LabelParameterDefinition)) {
                         continue;
                     }
