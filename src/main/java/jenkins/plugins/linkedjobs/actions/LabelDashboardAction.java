@@ -273,12 +273,8 @@ public class LabelDashboardAction implements RootAction {
                 noLabelsJobs.add(job);
             }
         }
-        // sort list by jobs names
-        Collections.sort(noLabelsJobs, new Comparator<AbstractProject<?, ?>>() {
-            public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
-                return o1.getName().compareTo(o2.getName());
-            }
-        });
+        // sort list by jobs' full display names
+        noLabelsJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return noLabelsJobs;
     }
 
@@ -359,12 +355,9 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.add(job);
             }
         }
-        // sort list by jobs names
-        Collections.sort(orphanedJobs, new Comparator<AbstractProject<?, ?>>() {
-            public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
-                return o1.getName().compareTo(o2.getName());
-            }
-        });
+
+        // sort list by jobs' full display names
+        orphanedJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return orphanedJobs;
     }
 
