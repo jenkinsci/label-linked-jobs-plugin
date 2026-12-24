@@ -122,6 +122,8 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
 
     protected boolean isLabelRelevant(Label jobLabel) {
         // can jobs configured with this label run on this node?
-        return jobLabel != null && jobLabel.matches(computer.getNode());
+        // the node is null if the agent was deleted in the meantime
+        Node node = computer.getNode();
+        return jobLabel != null && node != null && jobLabel.matches(node);
     }
 }
