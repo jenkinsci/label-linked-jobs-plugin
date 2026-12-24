@@ -131,7 +131,7 @@ public class LocalizedPagesTest {
         JenkinsRule.WebClient wc = j.createWebClient();
         wc.getOptions().setJavaScriptEnabled(false);
         HtmlPage page = wc.goTo("label/linux/linkedjobs");
-                assertFalse(
+        assertFalse(
                 page.getByXPath("//table[contains(@class,'llj-datatable')]//a[text()='build-linux']")
                         .isEmpty(),
                 "build-linux");

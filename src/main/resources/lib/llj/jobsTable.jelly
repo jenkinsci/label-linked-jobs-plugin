@@ -22,7 +22,7 @@
         <j:set var="jobLabel" value="${job.assignedLabel}" />
         <j:set var="lastBuild" value="${job.lastBuild}" />
         <tr>
-          <td><a href="${job.absoluteUrl}" class="model-link">${job.name}</a></td>
+          <td><a href="${job.absoluteUrl}" class="model-link">${job.fullDisplayName}</a></td>
           <td data-order="${job.iconColor.description}">
             <l:icon src="${job.iconColor.iconClassName}" tooltip="${job.iconColor.description}" />
           </td>
