@@ -99,7 +99,7 @@ public class TriggeredJobsHelper {
                 List<BlockableBuildTriggerConfig> configs = ((TriggerBuilder) builder).getConfigs();
                 for (BlockableBuildTriggerConfig config : configs) {
 
-                    List<AbstractProject> triggeredJobs = config.getProjectList(null);
+                    List<AbstractProject> triggeredJobs = config.getProjectList(triggeringJob.getParent(), null);
 
                     // use case one: a Parameters section
                     for (AbstractBuildParameters parameter : config.getConfigs()) {
