@@ -29,8 +29,10 @@ import hudson.model.Action;
 import hudson.model.Label;
 import hudson.model.TopLevelItem;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
@@ -68,14 +70,18 @@ public abstract class AbstractLinkedJobsAction implements Action {
                 continue;
             }
 
-            Label jobLabel = job.getAssignedLabel();
-            if (isLabelRelevant(jobLabel)) {
-                JobsGroup matchingJobGroup = tmpResult.get(jobLabel);
-                if (matchingJobGroup == null) {
-                    matchingJobGroup = new JobsGroup(jobLabel);
-                    tmpResult.put(jobLabel, matchingJobGroup);
+            Set<Label> jobLabels = new HashSet<>(job.getRelevantLabels());
+            jobLabels.add(job.getAssignedLabel());
+
+            for (Label jobLabel : jobLabels) {
+                if (isLabelRelevant(jobLabel)) {
+                    JobsGroup matchingJobGroup = tmpResult.get(jobLabel);
+                    if (matchingJobGroup == null) {
+                        matchingJobGroup = new JobsGroup(jobLabel);
+                        tmpResult.put(jobLabel, matchingJobGroup);
+                    }
+                    matchingJobGroup.addJob(job);
                 }
-                matchingJobGroup.addJob(job);
             }
         }
 
