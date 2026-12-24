@@ -30,6 +30,7 @@ import hudson.slaves.Cloud;
 import java.util.ArrayList;
 import java.util.List;
 import jenkins.model.Jenkins;
+import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 
 /**
  * Data structure to group together jobs (projects) sharing the same label
@@ -47,19 +48,8 @@ public class JobsGroup extends AbstractJobsGroup implements Comparable<JobsGroup
 
         label = l;
 
-        applicableNodes = new ArrayList<Node>();
         // list all nodes that could run jobs with this particular label
-        // this code is strongly inspired from what is found in hudson.model.Label.getNodes()
-        Jenkins jenkins = Jenkins.get();
-        // do not forget master node!
-        if (label.matches(jenkins)) {
-            applicableNodes.add(jenkins);
-        }
-        for (Node node : jenkins.getNodes()) {
-            if (label.matches(node)) {
-                applicableNodes.add(node);
-            }
-        }
+        applicableNodes = NodesHelper.getNodesFor(label);
     }
 
     // ************************************************
