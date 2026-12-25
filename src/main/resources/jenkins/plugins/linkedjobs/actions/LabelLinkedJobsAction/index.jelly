@@ -100,7 +100,7 @@ THE SOFTWARE.
                   <t:projectView jobs="${group.jobs}"/>
                 </j:if>
                 <j:if test="${!it.detailedView &amp;&amp; !empty(group.jobs)}">
-                  <div class="llj__job_list">
+                  <div class="llj__list">
                     <j:forEach var="job" items="${group.jobs}">
                       <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
                     </j:forEach>
@@ -110,7 +110,7 @@ THE SOFTWARE.
                 <j:if test="${!empty(group.triggeredJobs)}">
                   <div>
                   ${%TriggeredJobsHeading}
-                    <div class="llj__job_list">
+                    <div class="llj__list">
                       <j:forEach var="triggeredjob" items="${group.triggeredJobs}">
                         <span class="llj__list--item"><a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.fullDisplayName}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
                           <a href="${triggeringJob.absoluteUrl}">${triggeringJob.fullDisplayName}</a>
@@ -124,7 +124,7 @@ THE SOFTWARE.
                 <j:if test="${!empty(group.jobsWithLabelDefaultValue)}">
                   <div>
                     ${%DefaultValueJobsHeading}
-                    <div class="llj__job_list">
+                    <div class="llj__list">
                       <j:forEach var="job" items="${group.jobsWithLabelDefaultValue}">
                         <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
                       </j:forEach>

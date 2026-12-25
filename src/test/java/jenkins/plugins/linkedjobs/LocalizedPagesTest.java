@@ -22,11 +22,15 @@
 
 package jenkins.plugins.linkedjobs;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import hudson.model.Computer;
 import hudson.model.Descriptor;
 import hudson.model.FreeStyleProject;
+import hudson.model.Item;
 import hudson.model.Label;
 import hudson.model.Node;
 import hudson.model.ParametersDefinitionProperty;
@@ -44,11 +48,14 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.extensions.LabelExtension;
+import jenkins.plugins.linkedjobs.settings.GlobalSettings;
 import org.htmlunit.html.DomElement;
 import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.MockAuthorizationStrategy;
 import org.jvnet.hudson.test.TestExtension;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
@@ -118,6 +125,22 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void condensedLabelPageUsesListStyleForEachJobGroup(JenkinsRule j) throws Exception {
+        populate(j);
+        GlobalSettings.get().setDetailedView(false);
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/linux/linkedjobs");
+
+        for (String job : List.of("build-linux", "target-linux", "param-linux")) {
+            assertFalse(
+                    page.getByXPath("//div[@class='llj__list']//a[text()='" + job + "']")
+                            .isEmpty(),
+                    job);
+        }
+    }
+
+    @Test
     void labelLinkedJobsPage(JenkinsRule j) throws Exception {
         populate(j);
         String linux = pageText(j, "label/linux/linkedjobs");
@@ -179,6 +202,45 @@ public class LocalizedPagesTest {
                 "There are no jobs that are linked to this agent, based on label configuration.",
                 "There are no single-agent jobs that can run only on this agent. Well done with your configuration!");
         assertNoRawKey(text);
+    }
+
+    @Test
+    void configureLinksRequirePermission(JenkinsRule j) throws Exception {
+        job(j, "build-linux", "linux");
+        job(j, "build-active", "active");
+        activate(j.jenkins.getLabelAtom("active"));
+        j.createSlave("agent", "", null);
+        j.jenkins.setSecurityRealm(j.createDummySecurityRealm());
+        j.jenkins.setAuthorizationStrategy(new MockAuthorizationStrategy()
+                .grant(Jenkins.ADMINISTER)
+                .everywhere()
+                .to("admin")
+                .grant(Jenkins.READ, Item.READ)
+                .everywhere()
+                .to("reader", "agent-configurer")
+                .grant(Computer.CONFIGURE)
+                .everywhere()
+                .to("agent-configurer"));
+
+        for (String user : List.of("admin", "reader", "agent-configurer")) {
+            JenkinsRule.WebClient wc = j.createWebClient().login(user);
+            wc.getOptions().setThrowExceptionOnScriptError(false);
+            HtmlPage dashboard = wc.goTo("labelsdashboard/");
+            DomElement count = dashboard.getFirstByXPath("//tr[td[@class='label']/a='linux']/td[2]");
+            assertNotNull(count);
+            assertEquals("1", count.asNormalizedText());
+            assertEquals(
+                    user.equals("admin"),
+                    !count.querySelectorAll("a[href$='/configure']").isEmpty());
+            assertFalse(dashboard
+                    .querySelectorAll("a[href$='/label/active/linkedjobs']")
+                    .isEmpty());
+
+            HtmlPage agent = wc.goTo("computer/agent/linkedjobs");
+            assertEquals(
+                    !user.equals("reader"),
+                    !agent.querySelectorAll("a[href='../configure']").isEmpty());
+        }
     }
 
     @Test
