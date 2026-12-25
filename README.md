@@ -213,6 +213,13 @@ These fields appear in every object of both `labels` and `nodes`.
 | `jobsWithLabelDefaultValueCount` | number | Number of entries in `jobsWithLabelDefaultValue` |
 | `hasMoreThanOneJob` | boolean | `true` if `jobs`, `triggeredJobs` and `jobsWithLabelDefaultValue` together contain more than one job |
 
+#### `triggeredJobs` fields
+
+| Field | Type | Description |
+|---|---|---|
+| `triggeredJob` | object | Job that is triggered with this label or node |
+| `triggeringJobs` | array | Jobs that trigger `triggeredJob` with this label or node |
+
 #### `labels` fields
 
 | Field | Type | Description |
