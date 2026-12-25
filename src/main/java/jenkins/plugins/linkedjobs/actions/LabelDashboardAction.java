@@ -39,6 +39,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -262,12 +263,8 @@ public class LabelDashboardAction implements RootAction {
                 noLabelsJobs.add(job);
             }
         }
-        // sort list by jobs names
-        Collections.sort(noLabelsJobs, new Comparator<AbstractProject<?, ?>>() {
-            public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
-                return o1.getName().compareTo(o2.getName());
-            }
-        });
+        // sort list by jobs' full display names
+        noLabelsJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return noLabelsJobs;
     }
 
@@ -304,6 +301,7 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.addAll(entry.getValue().values());
             }
         }
+        orphanedJobs.sort(Comparator.comparing(job -> job.getTriggeredJob().getFullDisplayName()));
         return orphanedJobs;
     }
 
@@ -315,7 +313,9 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.addAll(entry.getValue());
             }
         }
-        return orphanedJobs;
+        var sorted = new ArrayList<>(orphanedJobs);
+        sorted.sort(Comparator.comparing(job -> job.getFullDisplayName()));
+        return new LinkedHashSet<>(sorted);
     }
 
     // this function finds all jobs that can't run on any nodes
@@ -332,12 +332,9 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.add(job);
             }
         }
-        // sort list by jobs names
-        Collections.sort(orphanedJobs, new Comparator<AbstractProject<?, ?>>() {
-            public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
-                return o1.getName().compareTo(o2.getName());
-            }
-        });
+
+        // sort list by jobs' full display names
+        orphanedJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return orphanedJobs;
     }
 
