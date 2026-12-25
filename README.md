@@ -61,8 +61,7 @@ Open **Labels Dashboard** from the label icon in the Jenkins header, or go to `/
 - **Labels** and **Agents** list how many jobs use each label and agent, including triggered jobs and jobs that use it
   as the default value of a Label parameter. A red icon marks a label that no agent or cloud provides, and a yellow
   icon marks a label that no job uses.
-- **Orphaned Jobs** lists jobs that cannot run anywhere because of their label configuration. Agents with 0 executors
-  are ignored.
+- **Orphaned Jobs** lists jobs that cannot run anywhere because of their label configuration.
 - **Single-agent Jobs** lists, per agent, the jobs that can run only on that agent.
 - **Label-less jobs** lists jobs with no label. This section can be turned off in the [settings](#configuration).
 

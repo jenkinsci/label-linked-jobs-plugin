@@ -44,13 +44,16 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.extensions.LabelExtension;
 import jenkins.plugins.linkedjobs.settings.GlobalSettings;
+import net.sf.json.JSONObject;
 import org.htmlunit.html.DomElement;
 import org.htmlunit.html.HtmlPage;
 import org.junit.jupiter.api.Test;
@@ -74,7 +77,50 @@ public class LocalizedPagesTest {
     @Test
     void labelsDashboard(JenkinsRule j) throws Exception {
         populate(j);
+        var clouds = j.jenkins.clouds.stream().map(TestCloud.class::cast).toList();
+        clouds.forEach(cloud -> cloud.checks.clear());
         String text = pageText(j, "labelsdashboard/");
+        // On a cold cache Jenkins.getLabels() also checks clouds during template discovery.
+        clouds.forEach(cloud -> assertTrue(cloud.checks.containsKey("cloudy")));
+        clouds.forEach(cloud -> cloud.checks.forEach((label, count) -> assertTrue(count <= 2, label)));
+        String orphaned = text.substring(text.indexOf("Orphaned Jobs"), text.indexOf("Single-agent Jobs"));
+        String single = text.substring(text.indexOf("Single-agent Jobs"), text.indexOf("Label-less jobs"));
+        assertContainsAll(
+                orphaned, "build-nowhere", "build-cloudy-jdk", "target-nowhere (trigger-nowhere)", "param-nowhere");
+        assertContainsAll(single, "build-linux", "build-linux-jdk", "target-linux (trigger-linux)", "param-linux");
+        assertFalse(orphaned.contains("build-linux"));
+        assertFalse(single.contains("build-nowhere"));
+        assertFalse(text.contains("build-cloudy\t"));
+        assertFalse(text.contains("build-cloudy-2"));
+        try (var wc = j.createWebClient()) {
+            clouds.get(0).labelString = "solo";
+            clouds.forEach(cloud -> cloud.checks.clear());
+            String api = wc.goTo("labelsdashboard/api/json", "application/json")
+                    .getWebResponse()
+                    .getContentAsString();
+            clouds.forEach(TestCloud::assertNoDuplicateChecks);
+            var labels = JSONObject.fromObject(api).getJSONArray("labels");
+            var cloudy = labels.getJSONObject(0);
+            assertEquals("cloudy", cloudy.getString("label"));
+            assertEquals(3, cloudy.getInt("jobsCount"));
+            assertEquals(0, cloudy.getInt("nodesCount"));
+            assertEquals(1, cloudy.getInt("cloudsCount"));
+            clouds.forEach(cloud -> assertEquals(1, cloud.checks.get("cloudy")));
+            var linux = labels.getJSONObject(2);
+            assertEquals("linux", linux.getString("label"));
+            assertEquals(2, linux.getInt("jobsCount"));
+            assertEquals(1, linux.getInt("nodesCount"));
+            assertEquals(1, linux.getInt("triggeredJobsCount"));
+            assertEquals(1, linux.getInt("jobsWithLabelDefaultValueCount"));
+        }
+        clouds.get(1).labelString = "solo";
+        clouds.forEach(cloud -> cloud.checks.clear());
+        String changedPage = pageText(j, "labelsdashboard/");
+        String changedOrphans =
+                changedPage.substring(changedPage.indexOf("Orphaned Jobs"), changedPage.indexOf("Single-agent Jobs"));
+        assertContainsAll(changedOrphans, "build-cloudy\t", "build-cloudy-2");
+        clouds.forEach(cloud -> assertEquals(1, cloud.checks.get("cloudy")));
+        clouds.forEach(TestCloud::assertNoDuplicateChecks);
         assertContainsAll(
                 text,
                 "Labels Dashboard",
@@ -372,7 +418,12 @@ public class LocalizedPagesTest {
 
     /** A cloud that provisions nothing but claims the given labels, so the pages list it. */
     public static class TestCloud extends Cloud {
-        private final String labelString;
+        private String labelString;
+        private final transient Map<String, Integer> checks = new ConcurrentHashMap<>();
+
+        void assertNoDuplicateChecks() {
+            checks.forEach((label, count) -> assertEquals(1, count, name + " / " + label));
+        }
 
         TestCloud(String name, String labelString) {
             super(name);
@@ -387,7 +438,11 @@ public class LocalizedPagesTest {
         @Override
         @SuppressWarnings("deprecation")
         public boolean canProvision(Label label) {
-            return label != null && label.matches(Label.parse(labelString));
+            if (label == null) {
+                return false;
+            }
+            checks.merge(label.getName(), 1, Integer::sum);
+            return label.matches(Label.parse(labelString));
         }
 
         @Override

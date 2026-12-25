@@ -37,7 +37,6 @@ THE SOFTWARE.
       <div class="llj-dashboard">
         <div>
           <h2>${%Labels}</h2>
-          <j:set var="unused" value="${it.refresh}" />
           <j:set var="hasClouds" value="${it.hasAtLeastOneCloud}" />
           <j:set var="labels" value="${it.labelsData}" />
           <t:setIconSize/>

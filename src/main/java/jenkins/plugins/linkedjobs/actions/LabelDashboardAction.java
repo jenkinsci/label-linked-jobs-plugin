@@ -32,7 +32,6 @@ import hudson.model.Node;
 import hudson.model.RootAction;
 import hudson.model.TopLevelItem;
 import hudson.model.labels.LabelAtom;
-import hudson.slaves.Cloud;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -51,6 +50,7 @@ import jenkins.plugins.linkedjobs.model.LabelAtomData;
 import jenkins.plugins.linkedjobs.model.NodeData;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import jenkins.plugins.linkedjobs.settings.GlobalSettings;
+import org.kohsuke.stapler.Stapler;
 import org.kohsuke.stapler.export.Exported;
 import org.kohsuke.stapler.export.ExportedBean;
 
@@ -62,9 +62,63 @@ import org.kohsuke.stapler.export.ExportedBean;
 @Extension
 public class LabelDashboardAction implements RootAction {
 
-    // see getRefresh
-    private HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> m_triggeredJobsByLabel;
-    private HashMap<Label, List<AbstractProject<?, ?>>> m_jobsByDefaultLabel;
+    private static final String SNAPSHOT = LabelDashboardAction.class.getName() + ".snapshot";
+
+    private static final class Snapshot {
+        final List<AbstractProject> jobs;
+        final HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobsByLabel = new HashMap<>();
+        final HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+        final Map<Label, List<Node>> matches = new HashMap<>();
+        final Map<Label, Integer> cloudCounts = new HashMap<>();
+        final Data data;
+
+        List<Node> nodesFor(Label label) {
+            return matches.computeIfAbsent(label, NodesHelper::getNodesFor);
+        }
+
+        int cloudCount(Label label) {
+            return cloudCounts.computeIfAbsent(label, LabelAtomData::countClouds);
+        }
+
+        LabelAtomData atomData(LabelAtom atom) {
+            return new LabelAtomData(atom, cloudCount(atom));
+        }
+
+        Snapshot(List<AbstractProject> jobs) {
+            this.jobs = jobs;
+            TriggeredJobsHelper.populateTriggeredJobs(triggeredJobsByLabel, jobs);
+            TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel, jobs);
+            data = new Data(buildLabels(this), buildNodes(this));
+        }
+    }
+
+    List<AbstractProject> collectJobs() {
+        return Jenkins.get().getAllItems(AbstractProject.class);
+    }
+
+    private Snapshot snapshot() {
+        var request = Stapler.getCurrentRequest2();
+        if (request == null) {
+            return new Snapshot(collectJobs());
+        }
+        Snapshot snapshot = (Snapshot) request.getAttribute(SNAPSHOT);
+        if (snapshot == null) {
+            snapshot = new Snapshot(collectJobs());
+            request.setAttribute(SNAPSHOT, snapshot);
+        }
+        return snapshot;
+    }
+
+    /**
+     * Retained for callers that refresh before reading dashboard data.
+     * Outside a request, each getter builds fresh data when called.
+     */
+    public boolean getRefresh() {
+        if (Stapler.getCurrentRequest2() != null) {
+            snapshot();
+        }
+        return true;
+    }
 
     public String getIconFileName() {
         return "symbol-pricetags-outline plugin-ionicons-api";
@@ -88,21 +142,6 @@ public class LabelDashboardAction implements RootAction {
 
     public boolean getShowLabellessJobs() {
         return GlobalSettings.get().getShowLabellessJobs();
-    }
-
-    // while the display of LabelDashboardAction.index.jelly is calculated, we will
-    // need several time to have the list of triggered jobs, organized by their triggering label.
-    // to avoid doing it several times, a 'fake' initialize function is called at the beginning of
-    // index.jelly. Its result is not directly used, but it allows to 'refresh' the value
-    // of several LabelDashboardAction instance variables, used in other get* functions below
-    public boolean getRefresh() {
-
-        m_triggeredJobsByLabel = new HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>>();
-        TriggeredJobsHelper.populateTriggeredJobs(m_triggeredJobsByLabel);
-        m_jobsByDefaultLabel = new HashMap<Label, List<AbstractProject<?, ?>>>();
-        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(m_jobsByDefaultLabel);
-
-        return true;
     }
 
     // boolean indicator used on the dashboard page to determine whether
@@ -134,16 +173,7 @@ public class LabelDashboardAction implements RootAction {
 
     public final Api getApi() {
         Jenkins.get().checkPermission(Jenkins.READ);
-        getRefresh();
-        List<LabelAtomData> labels = getLabelsData();
-        Collection<NodeData> nodes = getNodesData();
-        if (nodes.size() == 0 || labels.size() == 0) {
-            getRefresh();
-            nodes = getNodesData();
-            labels = getLabelsData();
-        }
-
-        return new Api(new Data(labels, nodes));
+        return new Api(snapshot().data);
     }
 
     /**
@@ -154,6 +184,10 @@ public class LabelDashboardAction implements RootAction {
      * @return a list of LabelAtomData
      */
     public List<LabelAtomData> getLabelsData() {
+        return snapshot().data.getLabels();
+    }
+
+    private static List<LabelAtomData> buildLabels(Snapshot snapshot) {
         HashMap<LabelAtom, LabelAtomData> tmpResult = new HashMap<LabelAtom, LabelAtomData>();
 
         // build a list of all the nodes self labels
@@ -166,7 +200,7 @@ public class LabelDashboardAction implements RootAction {
         // This loop is directly inspired from hudson.model.Label.getTiedJobs()
         // List all LabelAtom used by all jobs, except nodes self labels that are
         // processed in getNodesData()
-        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : snapshot.jobs) {
             if (!(job instanceof TopLevelItem)) {
                 continue;
             }
@@ -183,14 +217,15 @@ public class LabelDashboardAction implements RootAction {
                     continue;
                 }
                 if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
+                    tmpResult.put(labelAtom, snapshot.atomData(labelAtom));
                 }
                 tmpResult.get(labelAtom).addJob(job);
             }
         }
 
         // then browse list of triggered jobs
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
+                snapshot.triggeredJobsByLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (nodesSelfLabels.contains(labelAtom)) {
                     // skip label that corresponds to a node name
@@ -198,14 +233,14 @@ public class LabelDashboardAction implements RootAction {
                     continue;
                 }
                 if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
+                    tmpResult.put(labelAtom, snapshot.atomData(labelAtom));
                 }
                 tmpResult.get(labelAtom).addTriggeredJobs(entry.getValue().values());
             }
         }
 
         // then browse list of jobs with default values for a Label parameter
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : snapshot.jobsByDefaultLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (nodesSelfLabels.contains(labelAtom)) {
                     // skip label that corresponds to a node name
@@ -213,7 +248,7 @@ public class LabelDashboardAction implements RootAction {
                     continue;
                 }
                 if (!tmpResult.containsKey(labelAtom)) {
-                    tmpResult.put(labelAtom, new LabelAtomData(labelAtom));
+                    tmpResult.put(labelAtom, snapshot.atomData(labelAtom));
                 }
                 tmpResult.get(labelAtom).addJobsWithDefaultValue(entry.getValue());
             }
@@ -221,13 +256,13 @@ public class LabelDashboardAction implements RootAction {
 
         // list all LabelAtom defined by all nodes, including Jenkins master node,
         // but ignore nodes' self labels. See listNodeLabels()
-        listNodeLabels(nodesSelfLabels, tmpResult, Jenkins.get());
+        listNodeLabels(snapshot, nodesSelfLabels, tmpResult, Jenkins.get());
         for (Node node : Jenkins.get().getNodes()) {
-            listNodeLabels(nodesSelfLabels, tmpResult, node);
+            listNodeLabels(snapshot, nodesSelfLabels, tmpResult, node);
         }
 
         // list all available labels defined by all clouds' templates.
-        listCloudTemplateLabels(tmpResult);
+        listCloudTemplateLabels(snapshot, tmpResult);
 
         ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>();
         result.addAll(tmpResult.values());
@@ -252,8 +287,9 @@ public class LabelDashboardAction implements RootAction {
     // JENKINS-25163 - Add list of jobs that do not have a label
     // this function returns all jobs that have no associated label(s)
     public List<AbstractProject<?, ?>> getJobsWithNoLabels() {
+        Snapshot snapshot = snapshot();
         ArrayList<AbstractProject<?, ?>> noLabelsJobs = new ArrayList<AbstractProject<?, ?>>();
-        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : snapshot.jobs) {
             if (!(job instanceof TopLevelItem)) {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
@@ -268,35 +304,19 @@ public class LabelDashboardAction implements RootAction {
         return noLabelsJobs;
     }
 
-    /**
-     * @param label the label to test
-     * @return true if no node can accept this label. This means that if a job has this label
-     * it will remain stuck in the queue as no node can run it
-     */
-    private boolean isOrphanedLabel(Label label) {
-        // for jobs without a label, this looks for a node that is not in exclusive mode
-        // JENKINS-25188 - Orphaned jobs do not show jobs without label when all nodes set to Label restrictions
-        if (!NodesHelper.getNodesFor(label).isEmpty()) {
-            return false;
-        }
-
-        // JENKINS-32445, also look for clouds that could support this label
-        // the label is null for jobs without a label, same as when Jenkins itself asks the clouds
-        for (Cloud c : Jenkins.get().clouds) {
-            if (c.canProvision(new Cloud.CloudState(label, 0))) {
-                return false;
-            }
-        }
-        return true;
+    private boolean isOrphanedLabel(Snapshot snapshot, Label label) {
+        return snapshot.nodesFor(label).isEmpty() && snapshot.cloudCount(label) == 0;
     }
 
     // this function finds all triggered jobs that can't run on any nodes
     // because their triggering jobs trigger them with a label that is compatible
     // with no nodes - JENKINS-27588 - nor clouds - JENKINS-32445
     public List<TriggeredJob> getOrphanedTriggeredJobs() {
+        Snapshot snapshot = snapshot();
         ArrayList<TriggeredJob> orphanedJobs = new ArrayList<TriggeredJob>();
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
-            if (isOrphanedLabel(entry.getKey())) {
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
+                snapshot.triggeredJobsByLabel.entrySet()) {
+            if (isOrphanedLabel(snapshot, entry.getKey())) {
                 // all these triggered jobs are in trouble!
                 orphanedJobs.addAll(entry.getValue().values());
             }
@@ -306,9 +326,10 @@ public class LabelDashboardAction implements RootAction {
     }
 
     public Set<AbstractProject<?, ?>> getOrphanedDefaultValueJobs() {
+        Snapshot snapshot = snapshot();
         HashSet<AbstractProject<?, ?>> orphanedJobs = new HashSet<AbstractProject<?, ?>>();
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
-            if (isOrphanedLabel(entry.getKey())) {
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : snapshot.jobsByDefaultLabel.entrySet()) {
+            if (isOrphanedLabel(snapshot, entry.getKey())) {
                 // all these triggered jobs are in trouble!
                 orphanedJobs.addAll(entry.getValue());
             }
@@ -321,14 +342,15 @@ public class LabelDashboardAction implements RootAction {
     // this function finds all jobs that can't run on any nodes
     // because of labels (mis-)configuration
     public List<AbstractProject<?, ?>> getOrphanedJobs() {
+        Snapshot snapshot = snapshot();
         ArrayList<AbstractProject<?, ?>> orphanedJobs = new ArrayList<AbstractProject<?, ?>>();
-        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : snapshot.jobs) {
             if (!(job instanceof TopLevelItem)) {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
 
-            if (isOrphanedLabel(job.getAssignedLabel())) {
+            if (isOrphanedLabel(snapshot, job.getAssignedLabel())) {
                 orphanedJobs.add(job);
             }
         }
@@ -338,12 +360,8 @@ public class LabelDashboardAction implements RootAction {
         return orphanedJobs;
     }
 
-    /**
-     * @param label
-     * @return a non-null Node if this and only this node can run jobs configured with label
-     */
-    private Node isSingleNode(Label label) {
-        List<Node> nodes = NodesHelper.getNodesFor(label);
+    private Node isSingleNode(Snapshot snapshot, Label label) {
+        List<Node> nodes = snapshot.nodesFor(label);
         return nodes.size() == 1 ? nodes.get(0) : null;
     }
 
@@ -351,9 +369,10 @@ public class LabelDashboardAction implements RootAction {
     // because of labels (mis-)configuration, thus with a non-redundancy
     // issue
     public List<NodeData> getSingleNodeJobs() {
+        Snapshot snapshot = snapshot();
         HashMap<Node, NodeData> tmpResult = new HashMap<Node, NodeData>();
 
-        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : snapshot.jobs) {
             if (!(job instanceof TopLevelItem)) {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
@@ -372,7 +391,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            Node node = isSingleNode(jobLabel);
+            Node node = isSingleNode(snapshot, jobLabel);
             // that fact that the job can run on a single-node
             // is indicated by node being not null
             if (node != null) {
@@ -384,8 +403,9 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // then scan the list of triggered jobs
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
-            Node node = isSingleNode(entry.getKey());
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
+                snapshot.triggeredJobsByLabel.entrySet()) {
+            Node node = isSingleNode(snapshot, entry.getKey());
             if (node != null) {
                 if (!tmpResult.containsKey(node)) {
                     tmpResult.put(node, new NodeData(node));
@@ -395,8 +415,8 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // then scan the list of jobs using default value for their Label parameter
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
-            Node node = isSingleNode(entry.getKey());
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : snapshot.jobsByDefaultLabel.entrySet()) {
+            Node node = isSingleNode(snapshot, entry.getKey());
             if (node != null) {
                 if (!tmpResult.containsKey(node)) {
                     tmpResult.put(node, new NodeData(node));
@@ -418,6 +438,10 @@ public class LabelDashboardAction implements RootAction {
      * @return a collection of NodeData
      */
     public Collection<NodeData> getNodesData() {
+        return snapshot().data.getNodes();
+    }
+
+    private static Collection<NodeData> buildNodes(Snapshot snapshot) {
         HashMap<LabelAtom, NodeData> tmpResult = new HashMap<LabelAtom, NodeData>();
 
         // prefill the results with all nodes
@@ -428,7 +452,7 @@ public class LabelDashboardAction implements RootAction {
 
         // This loop is directly inspired from hudson.model.Label.getTiedJobs()
         // Find all jobs that are using directly some nodes' self labels
-        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : snapshot.jobs) {
             if (!(job instanceof TopLevelItem)) {
                 continue;
             }
@@ -447,7 +471,8 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // then scan the list of triggered jobs
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
+                snapshot.triggeredJobsByLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (tmpResult.containsKey(labelAtom)) {
                     tmpResult.get(labelAtom).addTriggeredJobs(entry.getValue().values());
@@ -456,7 +481,7 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // then browse list of jobs with default values for a Label parameter
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : snapshot.jobsByDefaultLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (tmpResult.containsKey(labelAtom)) {
                     tmpResult.get(labelAtom).addJobsWithDefaultValue(entry.getValue());
@@ -471,8 +496,11 @@ public class LabelDashboardAction implements RootAction {
         return result;
     }
 
-    private void listNodeLabels(
-            HashSet<LabelAtom> nodesSelfLabels, HashMap<LabelAtom, LabelAtomData> result, Node node) {
+    private static void listNodeLabels(
+            Snapshot snapshot,
+            HashSet<LabelAtom> nodesSelfLabels,
+            HashMap<LabelAtom, LabelAtomData> result,
+            Node node) {
         // list only static labels, not dynamic labels nor the self-label
         // so do not call Node.getAssignedLabels(), instead replicate here
         // only the interesting part of this function, which is the Label.parse(getLabelString()) call
@@ -483,19 +511,19 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
             if (!result.containsKey(label)) {
-                result.put(label, new LabelAtomData(label));
+                result.put(label, snapshot.atomData(label));
             }
             result.get(label).add(node);
         }
     }
 
-    private void listCloudTemplateLabels(HashMap<LabelAtom, LabelAtomData> result) {
+    private static void listCloudTemplateLabels(Snapshot snapshot, HashMap<LabelAtom, LabelAtomData> result) {
         // Listing all available labels so that later the cloud template related lables can be picked from them
         for (Label label : Jenkins.get().getLabels()) {
-            if (label.getClouds().size() > 0) {
+            if (!label.getClouds().isEmpty()) {
                 for (LabelAtom labelAtom : label.listAtoms()) {
                     if (!result.containsKey(labelAtom)) {
-                        result.put(labelAtom, new LabelAtomData(labelAtom));
+                        result.put(labelAtom, snapshot.atomData(labelAtom));
                     }
                 }
             }
