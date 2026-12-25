@@ -29,19 +29,31 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 
 public class TriggeredJobsHelper {
 
+    private static boolean pluginsAvailable() {
+        return Jenkins.get().getPlugin("parameterized-trigger") != null
+                && Jenkins.get().getPlugin("nodelabelparameter") != null;
+    }
+
     // list all jobs that are "parameterized", and for which at least one of the
     // parameter is a Label parameter from the NodeLabelParameter plugin.
     // group them by label, using the default parameter of their Label parameter
     public static void populateJobsWithLabelDefaultValue(
             HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel) {
+        if (!pluginsAvailable()) {
+            return;
+        }
+        populateJobsWithLabelDefaultValue(jobsByDefaultLabel, Jenkins.get().getAllItems(AbstractProject.class));
+    }
 
-        if (Jenkins.get().getPlugin("parameterized-trigger") == null
-                || Jenkins.get().getPlugin("nodelabelparameter") == null) {
-            return; // plugins not active, nothing to do
+    public static void populateJobsWithLabelDefaultValue(
+            HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel, List<AbstractProject> jobs) {
+
+        if (!pluginsAvailable()) {
+            return;
         }
 
         // scan through all jobs defined on this jenkins instance
-        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> job : jobs) {
             // scan through the properties of each job
             for (JobProperty<?> property : job.getProperties().values()) {
                 if (!(property instanceof ParametersDefinitionProperty)) {
@@ -77,13 +89,21 @@ public class TriggeredJobsHelper {
     // the label parameter of the triggered job
     public static void populateTriggeredJobs(
             HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobsByLabel) {
+        if (!pluginsAvailable()) {
+            return;
+        }
+        populateTriggeredJobs(triggeredJobsByLabel, Jenkins.get().getAllItems(AbstractProject.class));
+    }
 
-        if (Jenkins.get().getPlugin("parameterized-trigger") == null
-                || Jenkins.get().getPlugin("nodelabelparameter") == null) {
-            return; // plugins not active, nothing to do
+    public static void populateTriggeredJobs(
+            HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobsByLabel,
+            List<AbstractProject> jobs) {
+
+        if (!pluginsAvailable()) {
+            return;
         }
 
-        for (AbstractProject<?, ?> triggeringJob : Jenkins.get().getAllItems(AbstractProject.class)) {
+        for (AbstractProject<?, ?> triggeringJob : jobs) {
 
             if (!(triggeringJob instanceof Project)) {
                 continue;
