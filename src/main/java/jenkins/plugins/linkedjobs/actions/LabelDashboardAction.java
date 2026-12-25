@@ -38,12 +38,13 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
 import jenkins.plugins.linkedjobs.model.NodeData;
@@ -65,12 +66,15 @@ public class LabelDashboardAction implements RootAction {
 
     private static final class Snapshot {
         final List<AbstractProject> jobs;
-        final boolean onlyExclusiveNodes = getOnlyExclusiveNodes();
         final HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobsByLabel = new HashMap<>();
         final HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
-        final Map<Label, NodeMatch> matches = new HashMap<>();
+        final Map<Label, List<Node>> matches = new HashMap<>();
         final Map<Label, Integer> cloudCounts = new HashMap<>();
         final Data data;
+
+        List<Node> nodesFor(Label label) {
+            return matches.computeIfAbsent(label, NodesHelper::getNodesFor);
+        }
 
         int cloudCount(Label label) {
             return cloudCounts.computeIfAbsent(label, LabelAtomData::countClouds);
@@ -272,20 +276,12 @@ public class LabelDashboardAction implements RootAction {
      * This function scans all nodes to determine if at least one is in non-exclusive mode,
      * meaning it can be used to run jobs with no labels.
      * If there is no such node, jobs without labels can't be run at all
+     * Nodes without executors are ignored, as they never run any job.
      * @return true only if all nodes are set to Mode.EXCLUSIVE
      */
     public static boolean getOnlyExclusiveNodes() {
-        Jenkins jenkins = Jenkins.get();
-        if (!Node.Mode.EXCLUSIVE.equals(jenkins.getMode())) {
-            return false;
-        }
-        Iterator<Node> i = jenkins.getNodes().iterator();
-        while (i.hasNext()) {
-            if (!Node.Mode.EXCLUSIVE.equals(i.next().getMode())) {
-                return false;
-            }
-        }
-        return true;
+        return !NodesHelper.getNodesWithExecutors().isEmpty()
+                && NodesHelper.getNodesFor(null).isEmpty();
     }
 
     // JENKINS-25163 - Add list of jobs that do not have a label
@@ -303,41 +299,13 @@ public class LabelDashboardAction implements RootAction {
                 noLabelsJobs.add(job);
             }
         }
-        // sort list by jobs names
-        Collections.sort(noLabelsJobs, new Comparator<AbstractProject<?, ?>>() {
-            public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
-                return o1.getName().compareTo(o2.getName());
-            }
-        });
+        // sort list by jobs' full display names
+        noLabelsJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return noLabelsJobs;
     }
 
-    /**
-     * @param label the label to test
-     * @return true if no node can accept this label. This means that if a job has this label
-     * it will remain stuck in the queue as no node can run it
-     */
-    private record NodeMatch(Node singleNode, boolean noNodes) {
-        static NodeMatch resolve(Label label) {
-            Jenkins jenkins = Jenkins.get();
-            Node match = label.matches(jenkins) ? jenkins : null;
-            for (Node node : jenkins.getNodes()) {
-                if (label.matches(node)) {
-                    if (match != null) {
-                        return new NodeMatch(null, false);
-                    }
-                    match = node;
-                }
-            }
-            return new NodeMatch(match, match == null);
-        }
-    }
-
     private boolean isOrphanedLabel(Snapshot snapshot, Label label) {
-        if (label == null) {
-            return snapshot.onlyExclusiveNodes;
-        }
-        return snapshot.matches.computeIfAbsent(label, NodeMatch::resolve).noNodes() && snapshot.cloudCount(label) == 0;
+        return snapshot.nodesFor(label).isEmpty() && snapshot.cloudCount(label) == 0;
     }
 
     // this function finds all triggered jobs that can't run on any nodes
@@ -353,6 +321,7 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.addAll(entry.getValue().values());
             }
         }
+        orphanedJobs.sort(Comparator.comparing(job -> job.getTriggeredJob().getFullDisplayName()));
         return orphanedJobs;
     }
 
@@ -365,7 +334,9 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.addAll(entry.getValue());
             }
         }
-        return orphanedJobs;
+        var sorted = new ArrayList<>(orphanedJobs);
+        sorted.sort(Comparator.comparing(job -> job.getFullDisplayName()));
+        return new LinkedHashSet<>(sorted);
     }
 
     // this function finds all jobs that can't run on any nodes
@@ -383,17 +354,15 @@ public class LabelDashboardAction implements RootAction {
                 orphanedJobs.add(job);
             }
         }
-        // sort list by jobs names
-        Collections.sort(orphanedJobs, new Comparator<AbstractProject<?, ?>>() {
-            public int compare(AbstractProject<?, ?> o1, AbstractProject<?, ?> o2) {
-                return o1.getName().compareTo(o2.getName());
-            }
-        });
+
+        // sort list by jobs' full display names
+        orphanedJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return orphanedJobs;
     }
 
     private Node isSingleNode(Snapshot snapshot, Label label) {
-        return snapshot.matches.computeIfAbsent(label, NodeMatch::resolve).singleNode();
+        List<Node> nodes = snapshot.nodesFor(label);
+        return nodes.size() == 1 ? nodes.get(0) : null;
     }
 
     // this function finds all jobs that can run on only one node

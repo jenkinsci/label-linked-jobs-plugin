@@ -1,8 +1,6 @@
 /*
  * The MIT License
  *
- * Copyright (C) 2014 Dominique Brice
- *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
  * in the Software without restriction, including without limitation the rights
@@ -25,16 +23,22 @@
 package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.ExtensionList;
 import hudson.model.AbstractProject;
+import hudson.model.FreeStyleProject;
+import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.sf.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
+import org.jvnet.hudson.test.MockFolder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 class LabelDashboardActionTest {
@@ -106,5 +110,23 @@ class LabelDashboardActionTest {
             assertEquals(
                     "no-label", controller.getJSONArray("jobs").getJSONObject(0).getString("name"));
         }
+    }
+
+    @Test
+    void resolvesRelativeJobNamesInTheTriggeringFolder(JenkinsRule j) throws Exception {
+        j.createFreeStyleProject("target");
+        MockFolder team = j.createFolder("team");
+        FreeStyleProject target = team.createProject(FreeStyleProject.class, "target");
+        FreeStyleProject trigger = team.createProject(FreeStyleProject.class, "trig");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        "target", null, List.of(new NodeLabelBuildParameter("NODE", "missing-label")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var orphaned = dashboard.getOrphanedTriggeredJobs();
+        assertEquals(1, orphaned.size());
+        assertSame(target, orphaned.getFirst().getTriggeredJob());
+        assertEquals(List.of(trigger), orphaned.getFirst().getTriggeringJobs());
     }
 }

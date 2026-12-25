@@ -8,12 +8,18 @@ import hudson.model.AbstractProject;
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.model.ParametersDefinitionProperty;
+import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.PredefinedBuildParameters;
+import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.HashMap;
 import java.util.List;
+import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.node.AllNodeEligibility;
 
 @WithJenkins
 public class TriggeredJobsHelperTest {
@@ -34,6 +40,28 @@ public class TriggeredJobsHelperTest {
         // A macro after a literal dollar is still a macro; only a dollar followed by a name character starts one
         assertFalse(TriggeredJobsHelper.isSupportedLabel("a$ && $FOO"));
         assertTrue(TriggeredJobsHelper.isSupportedLabel("a$ && $ FOO"));
+    }
+
+    @Test
+    void skipsMalformedPredefinedParametersAndProcessesTheNextParameter(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "default")));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(),
+                        null,
+                        List.of(
+                                new PredefinedBuildParameters("NODE=partial\nDIR=C:\\users\\build"),
+                                new PredefinedBuildParameters("NODE=linux")))));
+
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+
+        assertFalse(triggeredJobs.containsKey(j.jenkins.getLabel("partial")));
+        assertEquals(
+                List.of(source),
+                triggeredJobs.get(j.jenkins.getLabel("linux")).get(target).getTriggeringJobs());
     }
 
     @Test
@@ -85,5 +113,21 @@ public class TriggeredJobsHelperTest {
         assertEquals(2, jobs.size());
         assertTrue(jobs.contains(firstJob));
         assertTrue(jobs.contains(secondJob));
+    }
+
+    @Test
+    void testJobWithNodeParameterDefaultAgents(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("example-job");
+        List<String> agents = List.of("agent1", "my agent");
+
+        job.addProperty(new ParametersDefinitionProperty(new NodeParameterDefinition(
+                "NODE", "", agents, agents, "multiSelectionDisallowed", new AllNodeEligibility())));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("agent1")));
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("my agent")));
     }
 }

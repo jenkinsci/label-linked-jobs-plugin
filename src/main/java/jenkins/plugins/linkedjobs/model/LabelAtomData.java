@@ -48,7 +48,7 @@ public class LabelAtomData extends AbstractJobsGroup implements Comparable<Label
     public static int countClouds(Label label) {
         int count = 0;
         for (Cloud cloud : Jenkins.get().clouds) {
-            if (cloud.canProvision(label)) {
+            if (cloud.canProvision(new Cloud.CloudState(label, 0))) {
                 count++;
             }
         }
