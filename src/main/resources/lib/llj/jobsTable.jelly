@@ -1,0 +1,50 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:l="/lib/layout">
+  <st:documentation>
+    Sortable, searchable, paginated table of jobs.
+    <st:attribute name="id" use="required">Unique id of the table.</st:attribute>
+    <st:attribute name="jobs" use="required">Collection of jobs to show.</st:attribute>
+  </st:documentation>
+  <st:adjunct includes="io.jenkins.plugins.data-tables"/>
+  <st:adjunct includes="jenkins.plugins.linkedjobs.actions.jobsTable"/>
+  <table id="${id}" class="table table-hover llj-datatable" style="width: 100%;">
+    <thead>
+      <tr>
+        <th>${%JobName}</th>
+        <th>${%Status}</th>
+        <th>${%LabelExpression}</th>
+        <th>${%MatchingNodes}</th>
+        <th>${%LastBuild}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <j:forEach var="job" items="${jobs}">
+        <j:set var="jobLabel" value="${job.assignedLabel}" />
+        <j:set var="lastBuild" value="${job.lastBuild}" />
+        <tr>
+          <td><a href="${job.absoluteUrl}" class="model-link">${job.fullDisplayName}</a></td>
+          <td data-order="${job.iconColor.description}">
+            <l:icon src="${job.iconColor.iconClassName}" tooltip="${job.iconColor.description}" />
+          </td>
+          <td>${job.assignedLabelString}</td>
+          <j:choose>
+            <j:when test="${jobLabel == null}">
+              <td data-order="0">-</td>
+            </j:when>
+            <j:otherwise>
+              <td data-order="${jobLabel.nodes.size()}">${jobLabel.nodes.size()}</td>
+            </j:otherwise>
+          </j:choose>
+          <j:choose>
+            <j:when test="${lastBuild == null}">
+              <td data-order="0">-</td>
+            </j:when>
+            <j:otherwise>
+              <td data-order="${lastBuild.timeInMillis}">${lastBuild.timestampString}</td>
+            </j:otherwise>
+          </j:choose>
+        </tr>
+      </j:forEach>
+    </tbody>
+  </table>
+</j:jelly>

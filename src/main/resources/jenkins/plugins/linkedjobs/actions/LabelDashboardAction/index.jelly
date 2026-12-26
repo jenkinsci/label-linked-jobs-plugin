@@ -27,7 +27,7 @@ THE SOFTWARE.
 -->
 <?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:d="jelly:define"
-         xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form">
+         xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form"  xmlns:llj="/lib/llj">
 
   <l:layout title="${it.displayName}">
     <st:include it="${app}" page="sidepanel.jelly"/>
@@ -131,11 +131,7 @@ THE SOFTWARE.
                   <t:projectView jobs="${orphanedJobs}"/>
                 </j:if>
                 <j:if test="${!it.dashboardOrphanedJobsDetailedView}">
-                  <div class="llj__list">
-                    <j:forEach var="job" items="${orphanedJobs}">
-                      <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
-                    </j:forEach>
-                  </div>
+                  <llj:jobsTable id="llj-orphaned-jobs" jobs="${orphanedJobs}"/>
                 </j:if>
               </j:if>
 
@@ -180,17 +176,13 @@ THE SOFTWARE.
               <j:otherwise>
                 <div class="jenkins-alert jenkins-alert-warning">${%SingleAgentJobsWarning}</div>
                 <div class="llj-card-list">
-                  <j:forEach var="node" items="${singleNodeJobsByNode}">
+                  <j:forEach var="node" items="${singleNodeJobsByNode}" varStatus="nodeLoop">
                     <l:card title="${node.name}" expandable="${rootURL}/${node.nodeURL}">
                       <j:if test="${it.dashboardOrphanedJobsDetailedView}">
                         <t:projectView jobs="${node.jobs}"/>
                       </j:if>
                       <j:if test="${!it.dashboardOrphanedJobsDetailedView}">
-                        <div class="llj__list">
-                          <j:forEach var="job" items="${node.jobs}" varStatus="loopStatus">
-                            <a href="${job.absoluteUrl}">${job.fullDisplayName}</a>
-                          </j:forEach>
-                        </div>
+                        <llj:jobsTable id="llj-single-node-${nodeLoop.index}" jobs="${node.jobs}"/>
                       </j:if>
 
                       <div class="llj-jobs_list__container">
@@ -243,11 +235,7 @@ THE SOFTWARE.
                   <t:projectView jobs="${labellessJobs}"/>
                 </j:if>
                 <j:if test="${!it.dashboardOrphanedJobsDetailedView}">
-                  <div class="llj__list">
-                    <j:forEach var="job" items="${labellessJobs}">
-                      <a href="${job.absoluteUrl}" class="model-link">${job.fullDisplayName}</a>
-                    </j:forEach>
-                  </div>
+                  <llj:jobsTable id="llj-labelless-jobs" jobs="${labellessJobs}"/>
                 </j:if>
               </j:otherwise>
             </j:choose>
