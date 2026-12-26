@@ -141,8 +141,8 @@ THE SOFTWARE.
                     <div class="llj__list">
                       <j:forEach var="triggeredjob" items="${orphanedTriggeredJobs}" varStatus="outerLoopStatus">
                         <span class="llj__list--item">
-                          <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.name}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}" varStatus="innerLoopStatus">
-                          <a href="${triggeringJob.absoluteUrl}">${triggeringJob.name}</a>
+                          <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.fullDisplayName}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}" varStatus="innerLoopStatus">
+                          <a href="${triggeringJob.absoluteUrl}">${triggeringJob.fullDisplayName}</a>
                           </j:forEach>)
                         </span>
                       </j:forEach>
@@ -155,7 +155,7 @@ THE SOFTWARE.
                   ${%OrphanedDefaultValueJobsHeading}
                     <div class="llj__list">
                       <j:forEach var="job" items="${orphanedDefaultValueJobs}">
-                        <a href="${job.absoluteUrl}">${job.name}</a>
+                        <a href="${job.absoluteUrl}">${job.fullDisplayName}</a>
                       </j:forEach>
                     </div>
                   </div>
@@ -193,8 +193,8 @@ THE SOFTWARE.
                             <div class="llj__list">
                               <j:forEach var="triggeredjob" items="${triggeredJobs}">
                                 <span class="llj__list--item">
-                                <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.name}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
-                                    <a href="${triggeringJob.absoluteUrl}">${triggeringJob.name}</a>
+                                <a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.fullDisplayName}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
+                                    <a href="${triggeringJob.absoluteUrl}">${triggeringJob.fullDisplayName}</a>
                                   </j:forEach>)
                                 </span>
                               </j:forEach>
@@ -207,7 +207,7 @@ THE SOFTWARE.
                           <div>${%ByDefaultValueHeading}
                             <div class="llj__list">
                               <j:forEach var="job" items="${jobsWithLabelDefaultValue}">
-                                <a href="${job.absoluteUrl}">${job.name}</a>
+                                <a href="${job.absoluteUrl}">${job.fullDisplayName}</a>
                               </j:forEach>
                             </div>
                           </div>

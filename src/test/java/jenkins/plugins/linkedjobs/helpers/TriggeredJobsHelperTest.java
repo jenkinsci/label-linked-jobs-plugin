@@ -4,12 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import hudson.matrix.Axis;
+import hudson.matrix.AxisList;
+import hudson.matrix.MatrixProject;
 import hudson.model.AbstractProject;
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.BuildTrigger;
+import hudson.plugins.parameterizedtrigger.BuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.PredefinedBuildParameters;
+import hudson.plugins.parameterizedtrigger.ResultCondition;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +26,7 @@ import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.node.AllNodeEligibility;
+import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 public class TriggeredJobsHelperTest {
@@ -129,5 +136,50 @@ public class TriggeredJobsHelperTest {
 
         assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("agent1")));
         assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("my agent")));
+    }
+
+    @Test
+    void findsTriggersInPostBuildActions(JenkinsRule j) throws Exception {
+        FreeStyleProject target = createTarget(j);
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(),
+                        ResultCondition.SUCCESS,
+                        new NodeLabelBuildParameter("NODE", "linux"),
+                        new PredefinedBuildParameters("NODE=windows"))));
+
+        assertEquals(List.of(source), triggeringJobs(j, "linux", target));
+        assertEquals(List.of(source), triggeringJobs(j, "windows", target));
+    }
+
+    @Test
+    void findsTriggersInMatrixJobs(JenkinsRule j) throws Exception {
+        FreeStyleProject target = createTarget(j);
+        MatrixProject source = j.createProject(MatrixProject.class, "source");
+        source.setAxes(new AxisList(new Axis("OS", "a", "b")));
+        source.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new NodeLabelBuildParameter("NODE", "windows"))));
+
+        // The matrix job is listed once, and not its configurations
+        assertEquals(List.of(source), triggeringJobs(j, "linux", target));
+        assertEquals(List.of(source), triggeringJobs(j, "windows", target));
+    }
+
+    private static FreeStyleProject createTarget(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "default")));
+        return target;
+    }
+
+    private static List<AbstractProject<?, ?>> triggeringJobs(JenkinsRule j, String label, FreeStyleProject target) {
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+        HashMap<AbstractProject<?, ?>, TriggeredJob> jobsOfLabel = triggeredJobs.get(j.jenkins.getLabel(label));
+        return jobsOfLabel == null ? List.of() : jobsOfLabel.get(target).getTriggeringJobs();
     }
 }

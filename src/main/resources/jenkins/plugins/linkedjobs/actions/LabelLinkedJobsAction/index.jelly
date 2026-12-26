@@ -27,7 +27,7 @@ THE SOFTWARE.
 -->
 <?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:d="jelly:define"
-         xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form" xmlns:llj="/lib/llj" >
+         xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form"  xmlns:llj="/lib/llj">
     
   <l:layout title="${it.title}">
     <st:include it="${it.label}" page="sidepanel.jelly"/>
@@ -108,8 +108,8 @@ THE SOFTWARE.
                   ${%TriggeredJobsHeading}
                     <div class="llj__list">
                       <j:forEach var="triggeredjob" items="${group.triggeredJobs}">
-                        <span class="llj__list--item"><a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.name}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
-                          <a href="${triggeringJob.absoluteUrl}">${triggeringJob.name}</a>
+                        <span class="llj__list--item"><a href="${triggeredjob.triggeredJob.absoluteUrl}">${triggeredjob.triggeredJob.fullDisplayName}</a> (<j:forEach var="triggeringJob" items="${triggeredjob.triggeringJobs}">
+                          <a href="${triggeringJob.absoluteUrl}">${triggeringJob.fullDisplayName}</a>
                           </j:forEach>)
                         </span>
                       </j:forEach>
@@ -122,7 +122,7 @@ THE SOFTWARE.
                     ${%DefaultValueJobsHeading}
                     <div class="llj__list">
                       <j:forEach var="job" items="${group.jobsWithLabelDefaultValue}">
-                        <span><a href="${job.absoluteUrl}">${job.name}</a></span>
+                        <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
                       </j:forEach>
                     </div>
                   </div>
