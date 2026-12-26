@@ -65,6 +65,7 @@ public class LabelDashboardAction implements RootAction {
     private boolean m_onlyExclusiveNodes;
     private HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> m_triggeredJobsByLabel;
     private HashMap<Label, List<AbstractProject<?, ?>>> m_jobsByDefaultLabel;
+
     public String getIconFileName() {
         return "symbol-pricetags-outline plugin-ionicons-api";
     }
@@ -160,7 +161,6 @@ public class LabelDashboardAction implements RootAction {
      * It ignores nodes' self labels, that are managed by getNodesData()
      * @return a list of LabelAtomData
      */
-
     public List<LabelAtomData> getLabelsData() {
         HashMap<LabelAtom, LabelAtomData> tmpResult = new HashMap<>();
 
@@ -188,10 +188,9 @@ public class LabelDashboardAction implements RootAction {
                         continue;
                     }
 
-                    LabelAtomData labelData =
-                            tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
+                    LabelAtomData labelData = tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
 
-                    if (!labelData.getJobs().contains(job)) {
+                    if (!containsJob(labelData.getJobs(), job)) {
                         labelData.addJob(job);
                     }
                 }
@@ -199,29 +198,25 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // Then browse the list of triggered jobs.
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry
-                : m_triggeredJobsByLabel.entrySet()) {
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (nodesSelfLabels.contains(labelAtom)) {
                     continue;
                 }
 
-                LabelAtomData labelData =
-                        tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
+                LabelAtomData labelData = tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
                 labelData.addTriggeredJobs(entry.getValue().values());
             }
         }
 
         // Then browse jobs with default values for a Label parameter.
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry
-                : m_jobsByDefaultLabel.entrySet()) {
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 if (nodesSelfLabels.contains(labelAtom)) {
                     continue;
                 }
 
-                LabelAtomData labelData =
-                        tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
+                LabelAtomData labelData = tmpResult.computeIfAbsent(labelAtom, LabelAtomData::new);
                 labelData.addJobsWithDefaultValue(entry.getValue());
             }
         }
@@ -241,6 +236,9 @@ public class LabelDashboardAction implements RootAction {
         return result;
     }
 
+    private boolean containsJob(List<AbstractProject<?, ?>> jobs, Object job) {
+        return jobs.contains(job);
+    }
     /**
      * JENKINS-25188 - Orphaned jobs do not show jobs without label when all nodes set to Label restrictions
      * This function scans all nodes to determine if at least one is in non-exclusive mode,
@@ -275,8 +273,7 @@ public class LabelDashboardAction implements RootAction {
 
             Set<Label> relevantLabels = getJobLabels(job);
 
-            if (relevantLabels.isEmpty()
-                    || relevantLabels.stream().allMatch(label -> label == null)) {
+            if (relevantLabels.isEmpty() || relevantLabels.stream().allMatch(label -> label == null)) {
                 noLabelsJobs.add(job);
             }
         }
@@ -289,7 +286,6 @@ public class LabelDashboardAction implements RootAction {
 
         return noLabelsJobs;
     }
-
 
     /**
      * @param label the label to test
@@ -379,7 +375,6 @@ public class LabelDashboardAction implements RootAction {
         return orphanedJobs;
     }
 
-
     /**
      * @param label
      * @return a non-null Node if this and only this node can run jobs configured with label
@@ -432,10 +427,9 @@ public class LabelDashboardAction implements RootAction {
                 Node node = isSingleNode(jobLabel);
 
                 if (node != null) {
-                    NodeData nodeData =
-                            tmpResult.computeIfAbsent(node, NodeData::new);
+                    NodeData nodeData = tmpResult.computeIfAbsent(node, NodeData::new);
 
-                    if (!nodeData.getJobs().contains(job)) {
+                    if (!containsJob(nodeData.getJobs(), job)) {
                         nodeData.addJob(job);
                     }
                 }
@@ -443,24 +437,22 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // Then scan the list of triggered jobs.
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry
-                : m_triggeredJobsByLabel.entrySet()) {
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
             Node node = isSingleNode(entry.getKey());
 
             if (node != null) {
-                tmpResult.computeIfAbsent(node, NodeData::new)
+                tmpResult
+                        .computeIfAbsent(node, NodeData::new)
                         .addTriggeredJobs(entry.getValue().values());
             }
         }
 
         // Then scan jobs using default values for their Label parameter.
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry
-                : m_jobsByDefaultLabel.entrySet()) {
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
             Node node = isSingleNode(entry.getKey());
 
             if (node != null) {
-                tmpResult.computeIfAbsent(node, NodeData::new)
-                        .addJobsWithDefaultValue(entry.getValue());
+                tmpResult.computeIfAbsent(node, NodeData::new).addJobsWithDefaultValue(entry.getValue());
             }
         }
 
@@ -469,13 +461,11 @@ public class LabelDashboardAction implements RootAction {
         return result;
     }
 
-
     /**
      * This function scans all jobs to find those that are
      * using nodes' self labels
      * @return a collection of NodeData
      */
-
     public Collection<NodeData> getNodesData() {
         HashMap<LabelAtom, NodeData> tmpResult = new HashMap<>();
 
@@ -500,7 +490,7 @@ public class LabelDashboardAction implements RootAction {
                 for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
                     NodeData nodeData = tmpResult.get(labelAtom);
 
-                    if (nodeData != null && !nodeData.getJobs().contains(job)) {
+                    if (nodeData != null && !containsJob(nodeData.getJobs(), job)) {
                         nodeData.addJob(job);
                     }
                 }
@@ -508,8 +498,7 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // Then scan the list of triggered jobs.
-        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry
-                : m_triggeredJobsByLabel.entrySet()) {
+        for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 NodeData nodeData = tmpResult.get(labelAtom);
 
@@ -520,8 +509,7 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // Then browse jobs with default values for their Label parameter.
-        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry
-                : m_jobsByDefaultLabel.entrySet()) {
+        for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
                 NodeData nodeData = tmpResult.get(labelAtom);
 
@@ -535,7 +523,6 @@ public class LabelDashboardAction implements RootAction {
         Collections.sort(result);
         return result;
     }
-
 
     private void listNodeLabels(
             HashSet<LabelAtom> nodesSelfLabels, HashMap<LabelAtom, LabelAtomData> result, Node node) {
