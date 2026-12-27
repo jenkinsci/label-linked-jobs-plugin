@@ -19,7 +19,9 @@ public class TriggeredJob {
     }
 
     public void addTriggeringJob(AbstractProject<?, ?> triggeringJob) {
-        triggeringJobs.add(triggeringJob);
+        if (!triggeringJobs.contains(triggeringJob)) {
+            triggeringJobs.add(triggeringJob);
+        }
     }
 
     public AbstractProject<?, ?> getTriggeredJob() {

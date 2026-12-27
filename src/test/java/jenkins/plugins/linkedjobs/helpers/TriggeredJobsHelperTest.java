@@ -154,6 +154,20 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void listsEachTriggeringJobOnlyOnceForTheSameLabel(JenkinsRule j) throws Exception {
+        FreeStyleProject target = createTarget(j);
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(),
+                        ResultCondition.SUCCESS,
+                        new NodeLabelBuildParameter("NODE", "linux"),
+                        new PredefinedBuildParameters("NODE=linux"))));
+
+        assertEquals(List.of(source), triggeringJobs(j, "linux", target));
+    }
+
+    @Test
     void findsTriggersInMatrixJobs(JenkinsRule j) throws Exception {
         FreeStyleProject target = createTarget(j);
         MatrixProject source = j.createProject(MatrixProject.class, "source");
