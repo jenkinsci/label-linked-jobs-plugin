@@ -86,6 +86,24 @@ class NodesWithoutExecutorsTest {
     }
 
     @Test
+    void labelLessJobIsSingleNodeWhenOnlyOneNormalAgentCanRunIt() {
+        agent.setMode(Node.Mode.NORMAL);
+        var groups = dashboard().getSingleNodeJobs();
+        assertEquals(1, groups.size());
+        assertEquals("agent", groups.get(0).getName());
+        assertEquals(List.of("label-less", "on-shared"), names(groups.get(0).getJobs()));
+    }
+
+    @Test
+    void cloudProvisioningPreventsLabelLessSingleNodeClassification() {
+        agent.setMode(Node.Mode.NORMAL);
+        j.jenkins.clouds.add(new TestCloud(true));
+        var groups = dashboard().getSingleNodeJobs();
+        assertEquals(1, groups.size());
+        assertEquals(List.of("on-shared"), names(groups.get(0).getJobs()));
+    }
+
+    @Test
     void exclusiveModeNoticeNeedsNodeWithExecutors() throws Exception {
         assertTrue(LabelDashboardAction.getOnlyExclusiveNodes());
 
