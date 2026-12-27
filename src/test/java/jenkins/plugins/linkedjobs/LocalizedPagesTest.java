@@ -200,11 +200,21 @@ public class LocalizedPagesTest {
         String text = pageText(j, "computer/(built-in)/linkedjobs");
         assertContainsAll(
                 text,
-                "This agent has no labels configured, so no jobs can be linked to it",
+                "This agent has no additional labels configured.",
                 "Configure Label",
                 "There are no jobs that are linked to this agent, based on label configuration.",
                 "There are no single-agent jobs that can run only on this agent. Well done with your configuration!");
         assertNoRawKey(text);
+    }
+
+    @Test
+    void agentWithoutAdditionalLabelsCanStillHaveLinkedJobs(JenkinsRule j) throws Exception {
+        j.createSlave("solo-agent", "", null);
+        job(j, "build-on-solo", "solo-agent");
+
+        String text = pageText(j, "computer/solo-agent/linkedjobs");
+        assertContainsAll(text, "This agent has no additional labels configured.", "build-on-solo");
+        assertFalse(text.contains("no jobs can be linked to it"));
     }
 
     @Test
