@@ -45,20 +45,22 @@ class LabelDashboardActionTest {
         j.createSlave("agent", "linux x64", null);
         FreeStyleProject target = j.createFreeStyleProject("target");
         target.addProperty(new ParametersDefinitionProperty(
-                new LabelParameterDefinition("OS", "", "linux"),
-                new LabelParameterDefinition("ARCH", "", "x64")));
+                new LabelParameterDefinition("OS", "", "linux"), new LabelParameterDefinition("ARCH", "", "x64")));
         FreeStyleProject first = j.createFreeStyleProject("first");
         FreeStyleProject second = j.createFreeStyleProject("second");
-        first.getBuildersList().add(new TriggerBuilder(new BlockableBuildTriggerConfig(
-                target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
-        second.getBuildersList().add(new TriggerBuilder(new BlockableBuildTriggerConfig(
-                target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "x64")))));
+        first.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        second.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "x64")))));
 
         LabelDashboardAction dashboard = new LabelDashboardAction();
         dashboard.getRefresh();
         var agent = dashboard.getSingleNodeJobs().stream()
                 .filter(node -> node.getName().equals("agent"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         assertEquals(List.of(target), agent.getJobsWithLabelDefaultValue());
         assertEquals(1, agent.getTriggeredJobsCount());
         assertSame(target, agent.getTriggeredJobs().getFirst().getTriggeredJob());
