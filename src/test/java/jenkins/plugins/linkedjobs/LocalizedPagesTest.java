@@ -131,8 +131,11 @@ public class LocalizedPagesTest {
         JenkinsRule.WebClient wc = j.createWebClient();
         wc.getOptions().setJavaScriptEnabled(false);
         HtmlPage page = wc.goTo("label/linux/linkedjobs");
-
-        for (String job : List.of("build-linux", "target-linux", "param-linux")) {
+        assertFalse(
+                page.getByXPath("//table[contains(@class,'llj-datatable')]//a[text()='build-linux']")
+                        .isEmpty(),
+                "build-linux");
+        for (String job : List.of("target-linux", "param-linux")) {
             assertFalse(
                     page.getByXPath("//div[@class='llj__list']//a[text()='" + job + "']")
                             .isEmpty(),
@@ -241,6 +244,42 @@ public class LocalizedPagesTest {
                     !user.equals("reader"),
                     !agent.querySelectorAll("a[href='../configure']").isEmpty());
         }
+    }
+
+    @Test
+    void jobsAreListedInTables(JenkinsRule j) throws Exception {
+        populate(j);
+        GlobalSettings settings = GlobalSettings.get();
+        settings.setDetailedView(false);
+        settings.setDashboardOrphanedJobsDetailedView(false);
+
+        String[] headers = {"Job Name", "Status", "Label Expression", "Matching Nodes", "Last Build"};
+
+        String dashboard = tablesXml(j, "labelsdashboard/");
+        assertContainsAll(dashboard, headers);
+        assertContainsAll(dashboard, "build-nowhere", "build-unlabelled", "build-linux");
+
+        String label = tablesXml(j, "label/linux/linkedjobs");
+        assertContainsAll(label, headers);
+        assertContainsAll(label, "build-linux", "build-linux-jdk");
+
+        String computer = tablesXml(j, "computer/agent1/linkedjobs");
+        assertContainsAll(computer, headers);
+        assertContainsAll(computer, "build-linux", "build-linux-jdk");
+    }
+
+    /** The markup of every job table of a page, read without running scripts so DataTables leaves it as is. */
+    private static String tablesXml(JenkinsRule j, String url) throws Exception {
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo(url);
+        StringBuilder sb = new StringBuilder();
+        for (DomElement table : page.getElementsByTagName("table")) {
+            if (table.getAttribute("class").contains("llj-datatable")) {
+                sb.append(table.asXml()).append('\n');
+            }
+        }
+        return sb.toString();
     }
 
     @Test

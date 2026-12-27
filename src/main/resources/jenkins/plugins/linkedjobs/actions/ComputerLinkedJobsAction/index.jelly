@@ -27,7 +27,7 @@ THE SOFTWARE.
 -->
 <?jelly escape-by-default='true'?>
 <j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:d="jelly:define"
-         xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form">
+         xmlns:l="/lib/layout" xmlns:t="/lib/hudson" xmlns:f="/lib/form"  xmlns:llj="/lib/llj">
     
   <l:layout title="${it.title}">
     <st:include it="${it.owner}" page="sidepanel.jelly"/>
@@ -65,17 +65,13 @@ THE SOFTWARE.
             </j:when>
             <j:otherwise>
               <div class="llj-card-list">
-                <j:forEach var="group" items="${groups}">
+                <j:forEach var="group" items="${groups}" varStatus="groupLoop">
                   <l:card title="${%JobsConfiguredWith(group.hasMoreThanOneJob ? 2 : 1, group.label)}" expandable="${rootURL}/${group.labelURL}">
                     <j:if test="${it.detailedView  and !empty(group.jobs)}">
                       <t:projectView jobs="${group.jobs}"/>
                     </j:if>
                     <j:if test="${!it.detailedView  and !empty(group.jobs)}">
-                      <div class="llj__list">
-                        <j:forEach var="job" items="${group.jobs}">
-                          <span><a href="${job.absoluteUrl}">${job.fullDisplayName}</a></span>
-                        </j:forEach>
-                      </div>
+                      <llj:jobsTable id="llj-computer-group-jobs-${groupLoop.index}" jobs="${group.jobs}"/>
                     </j:if>
 
                     <div class="llj-jobs_list__container">
@@ -123,17 +119,13 @@ THE SOFTWARE.
                   ${%ExclusiveJobsWarning}
                 </div>
                 <div class="llj-card-list">
-                  <j:forEach var="group" items="${exclusiveGroups}">
+                  <j:forEach var="group" items="${exclusiveGroups}" varStatus="exclusiveLoop">
                     <l:card title="${%JobsConfiguredWith(group.hasMoreThanOneJob ? 2 : 1, group.label)}" expandable="${rootURL}/${group.labelURL}">
                       <j:if test="${it.detailedView  &amp;&amp; !empty(group.jobs)}">
                         <t:projectView jobs="${group.jobs}"/>
                       </j:if>
                       <j:if test="${!it.detailedView  &amp;&amp; !empty(group.jobs)}">
-                        <div class="llj__list">
-                          <j:forEach var="job" items="${group.jobs}">
-                            <a href="${job.absoluteUrl}">${job.fullDisplayName}</a>
-                          </j:forEach>
-                        </div>
+                        <llj:jobsTable id="llj-computer-exclusive-jobs-${exclusiveLoop.index}" jobs="${group.jobs}"/>
                       </j:if>
 
                       <div class="llj-jobs_list__container">
