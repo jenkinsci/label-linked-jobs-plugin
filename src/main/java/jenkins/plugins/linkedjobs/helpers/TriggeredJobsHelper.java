@@ -239,9 +239,11 @@ public class TriggeredJobsHelper {
                     String strParameterValue = entry.getValue().toString();
                     // is there a matching parameter in the triggered job?
                     ParameterDefinition pdef = pdproperties.getParameterDefinition(strParameterName);
-                    if (pdef != null && (pdef instanceof LabelParameterDefinition)) {
-                        // yes, and it's a Label parameter!
-                        Label label = Jenkins.get().getLabel(strParameterValue);
+                    if (pdef instanceof LabelParameterDefinition || pdef instanceof NodeParameterDefinition) {
+                        // Node parameters name an agent literally, even when its name contains spaces.
+                        Label label = pdef instanceof NodeParameterDefinition
+                                ? Jenkins.get().getLabelAtom(strParameterValue)
+                                : Jenkins.get().getLabel(strParameterValue);
                         // let's store it in our result
                         HashMap<AbstractProject<?, ?>, TriggeredJob> jobsTriggeredByCurrentLabel =
                                 triggeredJobsByLabel.get(label);
