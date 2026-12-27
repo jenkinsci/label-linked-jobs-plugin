@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.settings.GlobalSettings;
 
@@ -122,8 +123,7 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
 
     protected boolean isLabelRelevant(Label jobLabel) {
         // can jobs configured with this label run on this node?
-        // the node is null if the agent was deleted in the meantime
-        Node node = computer.getNode();
-        return jobLabel != null && node != null && jobLabel.matches(node);
+        // the node is null if the agent was deleted in the meantime, in which case no job can run on it
+        return jobLabel != null && NodesHelper.getNodesFor(jobLabel).contains(computer.getNode());
     }
 }
