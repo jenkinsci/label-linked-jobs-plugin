@@ -32,7 +32,10 @@
               <td data-order="0">-</td>
             </j:when>
             <j:otherwise>
-              <td data-order="${jobLabel.nodes.size()}">${jobLabel.nodes.size()}</td>
+              <j:invokeStatic var="matchingNodes" className="jenkins.plugins.linkedjobs.helpers.NodesHelper" method="getNodesFor">
+                <j:arg type="hudson.model.Label" value="${jobLabel}"/>
+              </j:invokeStatic>
+              <td data-order="${matchingNodes.size()}">${matchingNodes.size()}</td>
             </j:otherwise>
           </j:choose>
           <j:choose>

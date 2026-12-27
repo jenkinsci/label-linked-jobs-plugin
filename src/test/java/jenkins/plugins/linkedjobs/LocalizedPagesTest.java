@@ -144,6 +144,24 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void matchingNodeCountExcludesAgentsWithoutExecutors(JenkinsRule j) throws Exception {
+        j.createSlave("ready", "linux", null);
+        var disabled = j.createSlave("no-executors", "linux", null);
+        disabled.setNumExecutors(0);
+        job(j, "build-linux", "linux");
+        activate(j.jenkins.getLabelAtom("linux"));
+        GlobalSettings.get().setDetailedView(false);
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/linux/linkedjobs");
+        DomElement count = page.getFirstByXPath("//tr[td/a='build-linux']/td[4]");
+        assertNotNull(count);
+        assertEquals("1", count.asNormalizedText());
+        assertEquals("1", count.getAttribute("data-order"));
+    }
+
+    @Test
     void labelLinkedJobsPage(JenkinsRule j) throws Exception {
         populate(j);
         String linux = pageText(j, "label/linux/linkedjobs");
