@@ -275,7 +275,7 @@ public class TriggeredJobsHelper {
 
         // first look for the ${...} syntax
         int start = strLabel.indexOf("${");
-        int end = strLabel.indexOf("}");
+        int end = start < 0 ? -1 : strLabel.indexOf("}", start + 2);
         if (0 <= start && start <= end) {
             return false;
         }

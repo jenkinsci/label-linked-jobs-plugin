@@ -38,6 +38,7 @@ public class TriggeredJobsHelperTest {
         assertTrue(TriggeredJobsHelper.isSupportedLabel("label || label$"));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(null));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" ${ MYMACRO } "));
+        assertFalse(TriggeredJobsHelper.isSupportedLabel("literal} ${MYMACRO}"));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" ${ MYMACRO, param=22 } "));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" $MYMACRO "));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" $_MYMACRO "));
