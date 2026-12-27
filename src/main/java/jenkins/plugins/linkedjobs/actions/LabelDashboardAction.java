@@ -32,7 +32,6 @@ import hudson.model.Node;
 import hudson.model.RootAction;
 import hudson.model.TopLevelItem;
 import hudson.model.labels.LabelAtom;
-import hudson.slaves.Cloud;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -282,12 +281,7 @@ public class LabelDashboardAction implements RootAction {
 
         // JENKINS-32445, also look for clouds that could support this label
         // the label is null for jobs without a label, same as when Jenkins itself asks the clouds
-        for (Cloud c : Jenkins.get().clouds) {
-            if (c.canProvision(new Cloud.CloudState(label, 0))) {
-                return false;
-            }
-        }
-        return true;
+        return !NodesHelper.canProvision(label);
     }
 
     // this function finds all triggered jobs that can't run on any nodes
@@ -344,7 +338,7 @@ public class LabelDashboardAction implements RootAction {
      */
     private Node isSingleNode(Label label) {
         List<Node> nodes = NodesHelper.getNodesFor(label);
-        return nodes.size() == 1 ? nodes.get(0) : null;
+        return nodes.size() == 1 && !NodesHelper.canProvision(label) ? nodes.get(0) : null;
     }
 
     // this function finds all jobs that can run on only one node
