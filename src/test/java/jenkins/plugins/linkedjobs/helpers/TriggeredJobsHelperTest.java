@@ -182,6 +182,28 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void findsPredefinedNodeParameterAsALiteralAgentName(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        List<String> agents = List.of("agent one");
+        target.addProperty(new ParametersDefinitionProperty(new NodeParameterDefinition(
+                "NODE", "", agents, agents, "multiSelectionDisallowed", new AllNodeEligibility())));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new PredefinedBuildParameters("NODE=agent one"))));
+
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+
+        assertEquals(
+                List.of(source),
+                triggeredJobs
+                        .get(j.jenkins.getLabelAtom("agent one"))
+                        .get(target)
+                        .getTriggeringJobs());
+    }
+
+    @Test
     void findsTriggersInMatrixJobs(JenkinsRule j) throws Exception {
         FreeStyleProject target = createTarget(j);
         MatrixProject source = j.createProject(MatrixProject.class, "source");
