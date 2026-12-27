@@ -177,6 +177,20 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void cloudProvisionedLabelsDoNotShowNoAgentWarning(JenkinsRule j) throws Exception {
+        j.jenkins.clouds.add(new TestCloud("dynamic-cloud", "cloud-only"));
+        job(j, "cloud-job", "cloud-only");
+        activate(j.jenkins.getLabelAtom("cloud-only"));
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/cloud-only/linkedjobs");
+        assertTrue(page.asNormalizedText().contains("dynamic-cloud"));
+        assertTrue(page.getByXPath("//div[contains(@class, 'jenkins-alert-warning')]")
+                .isEmpty());
+    }
+
+    @Test
     void computerLinkedJobsPage(JenkinsRule j) throws Exception {
         populate(j);
         String text = pageText(j, "computer/agent1/linkedjobs");

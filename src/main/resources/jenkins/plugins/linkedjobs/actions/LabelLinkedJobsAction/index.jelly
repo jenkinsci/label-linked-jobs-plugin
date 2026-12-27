@@ -65,11 +65,12 @@ THE SOFTWARE.
           <div class="llj-card-list">
             <j:forEach var="group" items="${groups}" varStatus="groupLoop">
               <l:card title="${%JobsConfiguredWith(group.hasMoreThanOneJob ? 2 : 1, group.label)}" expandable="${rootURL}/${group.labelURL}">
+                <j:set var="jobs_clouds" value="${group.provisioningClouds}" />
                 <div class="llj-jobs_list__container llj-jobs_list__container--top">
                 <div>
                   <j:choose>
-                    <j:when test="${empty(group.nodes)}"><div class="jenkins-alert jenkins-alert-warning"><j:choose><j:when test="${group.atom}">${%NoAgentsMatchLabel}</j:when><j:otherwise>${%NoAgentsMatchLabelExpression}</j:otherwise></j:choose></div></j:when>
-                    <j:otherwise>
+                    <j:when test="${empty(group.nodes) &amp;&amp; empty(jobs_clouds)}"><div class="jenkins-alert jenkins-alert-warning"><j:choose><j:when test="${group.atom}">${%NoAgentsMatchLabel}</j:when><j:otherwise>${%NoAgentsMatchLabelExpression}</j:otherwise></j:choose></div></j:when>
+                    <j:when test="${!empty(group.nodes)}">
                       <div class="llj__list">
                         <j:forEach var="n" items="${group.nodes}">
                           <j:set var="c" value="${n.toComputer()}" />
@@ -80,11 +81,10 @@ THE SOFTWARE.
                           </div>
                         </j:forEach>
                       </div>
-                    </j:otherwise>
+                    </j:when>
                   </j:choose>
                 </div>
 
-                <j:set var="jobs_clouds" value="${group.provisioningClouds}" />
                 <j:if test="${it.getSize(jobs_clouds) > 0}">
                   <div>
                     ${%ProvisioningClouds(it.getSize(jobs_clouds))}
