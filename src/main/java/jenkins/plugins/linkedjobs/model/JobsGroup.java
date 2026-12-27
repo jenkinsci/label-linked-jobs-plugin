@@ -73,7 +73,7 @@ public class JobsGroup extends AbstractJobsGroup implements Comparable<JobsGroup
     }
 
     public boolean isSingleNode() {
-        return applicableNodes.size() == 1;
+        return applicableNodes.size() == 1 && !NodesHelper.canProvision(label);
     }
 
     // clouds that can provision this label (and thus jobs in this group)

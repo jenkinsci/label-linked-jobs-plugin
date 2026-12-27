@@ -59,6 +59,19 @@ class NodesWithoutExecutorsTest {
     }
 
     @Test
+    void cloudProvisioningPreventsSingleNodeClassification() {
+        j.jenkins.clouds.add(new TestCloud(false) {
+            @Override
+            public boolean canProvision(CloudState state) {
+                return Label.get("shared").equals(state.getLabel());
+            }
+        });
+
+        assertTrue(dashboard().getSingleNodeJobs().isEmpty());
+        assertFalse(new JobsGroup(Label.get("shared")).isSingleNode());
+    }
+
+    @Test
     void labelLessJobIsOrphanedWhenCloudRejectsIt() {
         j.jenkins.clouds.add(new TestCloud(false));
 

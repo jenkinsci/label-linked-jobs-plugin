@@ -3,6 +3,7 @@ package jenkins.plugins.linkedjobs.helpers;
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import hudson.model.Label;
 import hudson.model.Node;
+import hudson.slaves.Cloud;
 import java.util.ArrayList;
 import java.util.List;
 import jenkins.model.Jenkins;
@@ -38,5 +39,13 @@ public final class NodesHelper {
         List<Node> result = getNodesWithExecutors();
         result.removeIf(node -> label == null ? node.getMode() == Node.Mode.EXCLUSIVE : !label.matches(node));
         return result;
+    }
+
+    /**
+     * @param label the label of a job, or null for a job without a label
+     * @return whether a cloud can provision a node for the label
+     */
+    public static boolean canProvision(@CheckForNull Label label) {
+        return Jenkins.get().clouds.stream().anyMatch(cloud -> cloud.canProvision(new Cloud.CloudState(label, 0)));
     }
 }
