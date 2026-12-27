@@ -37,6 +37,8 @@ public class TriggeredJobsHelperTest {
         assertTrue(TriggeredJobsHelper.isSupportedLabel("label_xyz $ bouh"));
         assertTrue(TriggeredJobsHelper.isSupportedLabel("label || label$"));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(null));
+        assertFalse(TriggeredJobsHelper.isSupportedLabel(""));
+        assertFalse(TriggeredJobsHelper.isSupportedLabel("  "));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" ${ MYMACRO } "));
         assertFalse(TriggeredJobsHelper.isSupportedLabel("literal} ${MYMACRO}"));
         assertFalse(TriggeredJobsHelper.isSupportedLabel(" ${ MYMACRO, param=22 } "));
@@ -70,6 +72,17 @@ public class TriggeredJobsHelperTest {
         assertEquals(
                 List.of(source),
                 triggeredJobs.get(j.jenkins.getLabel("linux")).get(target).getTriggeringJobs());
+    }
+
+    @Test
+    void ignoresBlankDefaultLabelParameters(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("blank-label");
+        job.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "")));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertTrue(jobsByDefaultLabel.isEmpty());
     }
 
     @Test

@@ -265,7 +265,7 @@ public class TriggeredJobsHelper {
     }
 
     static boolean isSupportedLabel(String strLabel) {
-        if (strLabel == null) {
+        if (strLabel == null || strLabel.isBlank()) {
             return false;
         }
         // if label contains a macro, ignore it altogether. It could be complicated, or
