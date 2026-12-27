@@ -112,6 +112,25 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void dashboardMarksLabelsWithOnlyZeroExecutorAgentsAsUnserved(JenkinsRule j) throws Exception {
+        var disabled = j.createSlave("no-executors", "offline-only", null);
+        disabled.setNumExecutors(0);
+        job(j, "build-offline", "offline-only");
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("labelsdashboard/");
+        DomElement row = page.getFirstByXPath("//tr[td[@class='label']/a='offline-only']");
+        assertNotNull(row);
+        DomElement count = row.getFirstByXPath("./td[5]");
+        assertNotNull(count);
+        assertEquals("0", count.asNormalizedText());
+        assertFalse(row.getByXPath(
+                        ".//*[@tooltip='Label not served by any agent or cloud. You should verify your configuration.']")
+                .isEmpty());
+    }
+
+    @Test
     void labelsDashboardWithNothingToReport(JenkinsRule j) throws Exception {
         j.jenkins.setMode(Node.Mode.EXCLUSIVE);
         String text = pageText(j, "labelsdashboard/");
