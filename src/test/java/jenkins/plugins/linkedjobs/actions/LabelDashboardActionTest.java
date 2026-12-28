@@ -31,8 +31,11 @@ import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.lang.reflect.Proxy;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import jenkins.plugins.linkedjobs.model.LabelAtomData;
+import jenkins.plugins.linkedjobs.model.NodeData;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.MockFolder;
@@ -43,6 +46,33 @@ import org.kohsuke.stapler.StaplerRequest2;
 
 @WithJenkins
 class LabelDashboardActionTest {
+
+    @Test
+    void emptyDashboardDoesNotRefreshTwice(JenkinsRule j) {
+        class EmptyDashboard extends LabelDashboardAction {
+            int refreshes;
+
+            @Override
+            public boolean getRefresh() {
+                refreshes++;
+                return true;
+            }
+
+            @Override
+            public List<LabelAtomData> getLabelsData() {
+                return List.of();
+            }
+
+            @Override
+            public Collection<NodeData> getNodesData() {
+                return List.of();
+            }
+        }
+
+        var dashboard = new EmptyDashboard();
+        dashboard.getApi();
+        assertEquals(1, dashboard.refreshes);
+    }
 
     @Test
     void keepsDashboardScansSeparateBetweenRequests(JenkinsRule j) throws Exception {
