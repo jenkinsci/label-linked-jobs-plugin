@@ -127,6 +127,11 @@ public abstract class AbstractJobsGroup {
 
     @Exported
     public boolean getHasMoreThanOneJob() {
-        return (jobs.size() + triggeredJobs.size() + jobsWithLabelDefaultValue.size()) > 1;
+        Set<AbstractProject<?, ?>> distinctJobs = new HashSet<>(jobs);
+        distinctJobs.addAll(jobsWithLabelDefaultValue);
+        for (TriggeredJob triggeredJob : triggeredJobs) {
+            distinctJobs.add(triggeredJob.getTriggeredJob());
+        }
+        return distinctJobs.size() > 1;
     }
 }
