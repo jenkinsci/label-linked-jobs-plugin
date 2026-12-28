@@ -31,6 +31,8 @@ import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.List;
+import jenkins.plugins.linkedjobs.model.JobsGroup;
+import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.MockFolder;
@@ -111,6 +113,37 @@ class LabelDashboardActionTest {
         assertEquals(
                 List.of(disabled),
                 dashboard.getOrphanedTriggeredJobs().getFirst().getTriggeringJobs());
+    }
+
+    @Test
+    void filtersDisabledJobsFromEachGroupWithoutRemovingEnabledTargets(JenkinsRule j) throws Exception {
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.disable();
+        JobsGroup group = new JobsGroup(Label.get("linux"));
+        group.addJob(enabled);
+        group.addJob(disabled);
+        group.addTriggeredJobs(List.of(new TriggeredJob(enabled, disabled), new TriggeredJob(disabled, enabled)));
+        group.addJobsWithDefaultValue(List.of(enabled, disabled));
+
+        group.removeDisabledJobs();
+
+        assertEquals(List.of(enabled), group.getJobs());
+        assertEquals(1, group.getTriggeredJobsCount());
+        assertSame(enabled, group.getTriggeredJobs().getFirst().getTriggeredJob());
+        assertEquals(List.of(enabled), group.getJobsWithLabelDefaultValue());
+    }
+
+    @Test
+    void removesGroupsContainingOnlyDisabledJobs(JenkinsRule j) throws Exception {
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.disable();
+        JobsGroup group = new JobsGroup(Label.get("linux"));
+        group.addJob(disabled);
+
+        group.removeDisabledJobs();
+
+        org.junit.jupiter.api.Assertions.assertTrue(group.isEmpty());
     }
 
     @Test

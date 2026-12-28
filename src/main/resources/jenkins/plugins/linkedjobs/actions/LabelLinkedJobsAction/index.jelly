@@ -34,6 +34,17 @@ THE SOFTWARE.
     <st:adjunct includes="jenkins.plugins.linkedjobs.actions.styles" />
     <l:main-panel>
 
+      <p>
+        <j:choose>
+          <j:when test="${it.enabledOnly}">
+            <a href="?enabledOnly=false">${%ShowAllJobs}</a>
+          </j:when>
+          <j:otherwise>
+            <a href="?enabledOnly=true">${%ShowEnabledJobs}</a>
+          </j:otherwise>
+        </j:choose>
+      </p>
+
       <j:set var="groups" value="${it.jobsGroups}" />
       <j:set var="clouds" value="${it.provisioningClouds}" />
 

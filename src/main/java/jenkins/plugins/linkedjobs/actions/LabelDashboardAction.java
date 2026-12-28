@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobDisplayFilter;
 import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
@@ -79,6 +80,10 @@ public class LabelDashboardAction implements RootAction {
 
     public String getUrlName() {
         return "labelsdashboard";
+    }
+
+    public boolean getEnabledOnly() {
+        return JobDisplayFilter.enabledOnly();
     }
 
     public boolean getDashboardOrphanedJobsDetailedView() {
@@ -259,6 +264,9 @@ public class LabelDashboardAction implements RootAction {
 
         ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>();
         result.addAll(tmpResult.values());
+        if (getEnabledOnly()) {
+            result.forEach(LabelAtomData::removeDisabledJobs);
+        }
         // sort labels alphabetically by name
         Collections.sort(result);
         return result;
@@ -287,7 +295,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
             Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
+            if (jobLabel == null && (!getEnabledOnly() || !job.isDisabled())) {
                 noLabelsJobs.add(job);
             }
         }
@@ -442,6 +450,10 @@ public class LabelDashboardAction implements RootAction {
 
         ArrayList<NodeData> result = new ArrayList<NodeData>(tmpResult.size());
         result.addAll(tmpResult.values());
+        if (getEnabledOnly()) {
+            result.forEach(NodeData::removeDisabledJobs);
+            result.removeIf(NodeData::isEmpty);
+        }
         // sort list by node names
         Collections.sort(result);
         return result;
@@ -509,6 +521,9 @@ public class LabelDashboardAction implements RootAction {
 
         ArrayList<NodeData> result = new ArrayList<NodeData>();
         result.addAll(tmpResult.values());
+        if (getEnabledOnly()) {
+            result.forEach(NodeData::removeDisabledJobs);
+        }
         // sort nodes alphabetically by display name
         Collections.sort(result);
         return result;
