@@ -28,7 +28,11 @@ import hudson.model.AbstractProject;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.kohsuke.stapler.export.Exported;
 import org.kohsuke.stapler.export.ExportedBean;
 
@@ -39,6 +43,8 @@ public abstract class AbstractJobsGroup {
     protected ArrayList<AbstractProject<?, ?>> jobs;
     // list of jobs using this label/node and triggered by another job - JENKINS-27588
     protected ArrayList<TriggeredJob> triggeredJobs;
+    private final Map<AbstractProject<?, ?>, TriggeredJob> triggeredByTarget = new HashMap<>();
+    private final Set<AbstractProject<?, ?>> defaultValueJobs = new HashSet<>();
     // list of jobs using this label/node for the default value of their Label parameter - JENKINS-27588
     protected ArrayList<AbstractProject<?, ?>> jobsWithLabelDefaultValue;
 
@@ -53,11 +59,26 @@ public abstract class AbstractJobsGroup {
     }
 
     public void addTriggeredJobs(Collection<TriggeredJob> jobs) {
-        triggeredJobs.addAll(jobs);
+        for (TriggeredJob job : jobs) {
+            TriggeredJob existing = triggeredByTarget.get(job.getTriggeredJob());
+            for (AbstractProject<?, ?> trigger : job.getTriggeringJobs()) {
+                if (existing == null) {
+                    existing = new TriggeredJob(job.getTriggeredJob(), trigger);
+                    triggeredJobs.add(existing);
+                    triggeredByTarget.put(job.getTriggeredJob(), existing);
+                } else {
+                    existing.addTriggeringJob(trigger);
+                }
+            }
+        }
     }
 
     public void addJobsWithDefaultValue(Collection<AbstractProject<?, ?>> jobs) {
-        jobsWithLabelDefaultValue.addAll(jobs);
+        for (AbstractProject<?, ?> job : jobs) {
+            if (defaultValueJobs.add(job)) {
+                jobsWithLabelDefaultValue.add(job);
+            }
+        }
     }
 
     private static final Comparator<AbstractProject<?, ?>> JOB_NAME_COMPARATOR =

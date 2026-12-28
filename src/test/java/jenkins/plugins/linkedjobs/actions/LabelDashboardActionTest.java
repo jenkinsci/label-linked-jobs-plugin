@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import hudson.model.FreeStyleProject;
+import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.List;
@@ -33,10 +34,38 @@ import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.MockFolder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 class LabelDashboardActionTest {
+
+    @Test
+    void groupsJobsOnceWhenSeveralLabelsMatchTheSameAgent(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux x64", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(
+                new LabelParameterDefinition("OS", "", "linux"), new LabelParameterDefinition("ARCH", "", "x64")));
+        FreeStyleProject first = j.createFreeStyleProject("first");
+        FreeStyleProject second = j.createFreeStyleProject("second");
+        first.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        second.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "x64")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var agent = dashboard.getSingleNodeJobs().stream()
+                .filter(node -> node.getName().equals("agent"))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(List.of(target), agent.getJobsWithLabelDefaultValue());
+        assertEquals(1, agent.getTriggeredJobsCount());
+        assertSame(target, agent.getTriggeredJobs().getFirst().getTriggeredJob());
+        assertEquals(List.of(first, second), agent.getTriggeredJobs().getFirst().getTriggeringJobs());
+    }
 
     @Test
     void resolvesRelativeJobNamesInTheTriggeringFolder(JenkinsRule j) throws Exception {
