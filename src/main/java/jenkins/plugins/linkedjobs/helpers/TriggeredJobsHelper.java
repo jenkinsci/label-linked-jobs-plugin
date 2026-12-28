@@ -17,6 +17,7 @@ import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import hudson.tasks.Builder;
 import hudson.tasks.Publisher;
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -28,7 +29,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
-import org.apache.tools.ant.filters.StringInputStream;
 import org.jvnet.jenkins.plugins.nodelabelparameter.Constants;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
@@ -125,8 +125,8 @@ public class TriggeredJobsHelper {
                     } else if (parameter instanceof PredefinedBuildParameters predefined) {
                         // Predefined parameters can supply labels to downstream jobs.
                         Properties p = new Properties();
-                        try (StringInputStream inputStream = new StringInputStream(predefined.getProperties())) {
-                            p.load(inputStream);
+                        try (StringReader reader = new StringReader(predefined.getProperties())) {
+                            p.load(reader);
                         } catch (IOException | IllegalArgumentException e) {
                             LOGGER.log(
                                     Level.WARNING,

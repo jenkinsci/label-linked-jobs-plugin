@@ -75,6 +75,18 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void preservesUnicodeInPredefinedLabelParameters(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "default")));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new PredefinedBuildParameters("LABEL=café-linux"))));
+
+        assertEquals(List.of(source), triggeringJobs(j, "café-linux", target));
+    }
+
+    @Test
     void ignoresBlankDefaultLabelParameters(JenkinsRule j) throws Exception {
         FreeStyleProject job = j.createFreeStyleProject("blank-label");
         job.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "")));
