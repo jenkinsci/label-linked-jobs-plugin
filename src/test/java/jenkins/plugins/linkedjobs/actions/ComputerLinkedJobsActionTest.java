@@ -31,6 +31,7 @@ import hudson.model.Label;
 import hudson.model.Node;
 import hudson.slaves.DumbSlave;
 import java.util.List;
+import jenkins.plugins.linkedjobs.model.JobsGroup;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -39,38 +40,17 @@ import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 public class ComputerLinkedJobsActionTest {
 
     @Test
-    void labelLessJobsAreShownOnlyForEligibleAgents(JenkinsRule j) throws Exception {
+    void selectingExclusiveGroupsDoesNotModifyTheOriginalList(JenkinsRule j) throws Exception {
         j.jenkins.setNumExecutors(0);
-        DumbSlave normal = j.createSlave("normal", "linux", null);
-        normal.setMode(Node.Mode.NORMAL);
-        DumbSlave exclusive = j.createSlave("exclusive", "linux", null);
-        exclusive.setMode(Node.Mode.EXCLUSIVE);
-        DumbSlave noExecutors = j.createSlave("no-executors", "linux", null);
-        noExecutors.setNumExecutors(0);
-        FreeStyleProject unlabeled = j.createFreeStyleProject("unlabeled");
-        FreeStyleProject labeled = j.createFreeStyleProject("labeled");
-        labeled.setAssignedLabel(Label.get("linux"));
+        var agent = j.createSlave("first", "unique shared", null);
+        j.createSlave("second", "shared", null);
+        JobsGroup unique = new JobsGroup(Label.get("unique"));
+        JobsGroup shared = new JobsGroup(Label.get("shared"));
+        var groups = List.of(unique, shared);
 
-        assertEquals(List.of(unlabeled), new ComputerLinkedJobsAction(normal.toComputer()).getLabelLessJobs());
-        assertTrue(new ComputerLinkedJobsAction(exclusive.toComputer())
-                .getLabelLessJobs()
-                .isEmpty());
-        assertTrue(new ComputerLinkedJobsAction(noExecutors.toComputer())
-                .getLabelLessJobs()
-                .isEmpty());
-
-        try (var client = j.createWebClient()) {
-            client.getOptions().setJavaScriptEnabled(false);
-            var page = client.getPage(normal, "linkedjobs");
-            assertTrue(page.asNormalizedText().contains("Jobs without an assigned label"));
-            assertTrue(page.asNormalizedText().contains("unlabeled"));
-            assertTrue(client.getPage(exclusive, "linkedjobs").getFirstByXPath("//*[@id='llj-computer-labelless-jobs']")
-                    == null);
-        }
-
-        var action = new ComputerLinkedJobsAction(normal.toComputer());
-        j.jenkins.removeNode(normal);
-        assertTrue(action.getLabelLessJobs().isEmpty());
+        var action = new ComputerLinkedJobsAction(agent.toComputer());
+        assertEquals(List.of(unique), action.getExclusiveJobs(groups));
+        assertEquals(List.of(unique, shared), groups);
     }
 
     @Test

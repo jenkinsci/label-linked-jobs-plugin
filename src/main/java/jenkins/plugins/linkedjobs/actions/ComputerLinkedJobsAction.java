@@ -35,7 +35,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
@@ -128,15 +127,13 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
     // of labels (mis-)configuration, thus with a potential non-redundancy
     // issue
     public List<JobsGroup> getExclusiveJobs(List<JobsGroup> groups) {
-        Iterator<JobsGroup> i = groups.iterator();
-        while (i.hasNext()) {
-            JobsGroup group = i.next();
-            if (!group.isSingleNode()) {
-                i.remove();
+        List<JobsGroup> exclusive = new ArrayList<>();
+        for (JobsGroup group : groups) {
+            if (group.isSingleNode()) {
+                exclusive.add(group);
             }
         }
-
-        return groups;
+        return exclusive;
     }
 
     // this function finds all jobs that could run on this node,
