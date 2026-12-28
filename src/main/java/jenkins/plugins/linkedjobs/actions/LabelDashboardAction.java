@@ -321,6 +321,9 @@ public class LabelDashboardAction implements RootAction {
                         continue;
                     }
                     for (AbstractProject<?, ?> trigger : job.getTriggeringJobs()) {
+                        if (trigger.isDisabled()) {
+                            continue;
+                        }
                         TriggeredJob existing = byTarget.get(job.getTriggeredJob());
                         if (existing == null) {
                             byTarget.put(job.getTriggeredJob(), new TriggeredJob(job.getTriggeredJob(), trigger));
