@@ -300,7 +300,7 @@ public class TriggeredJobsHelper {
             List<AbstractProject> triggeredJobs,
             AbstractProject<?, ?> triggeringJob) {
 
-        if (!isSupportedLabel(strLabel)) {
+        if (triggeredJobs.isEmpty() || !isSupportedLabel(strLabel)) {
             return;
         }
 
@@ -314,16 +314,14 @@ public class TriggeredJobsHelper {
         }
 
         // scan the list of all triggered jobs
-        if (triggeredJobs != null) {
-            for (AbstractProject<?, ?> triggeredJob : triggeredJobs) {
-                // and store them, associated to the triggering job and currentLabel
-                TriggeredJob triggeredJobData = jobsTriggeredByCurrentLabel.get(triggeredJob);
-                if (triggeredJobData == null) {
-                    triggeredJobData = new TriggeredJob(triggeredJob, triggeringJob);
-                    jobsTriggeredByCurrentLabel.put(triggeredJob, triggeredJobData);
-                } else {
-                    triggeredJobData.addTriggeringJob(triggeringJob);
-                }
+        for (AbstractProject<?, ?> triggeredJob : triggeredJobs) {
+            // and store them, associated to the triggering job and currentLabel
+            TriggeredJob triggeredJobData = jobsTriggeredByCurrentLabel.get(triggeredJob);
+            if (triggeredJobData == null) {
+                triggeredJobData = new TriggeredJob(triggeredJob, triggeringJob);
+                jobsTriggeredByCurrentLabel.put(triggeredJob, triggeredJobData);
+            } else {
+                triggeredJobData.addTriggeringJob(triggeringJob);
             }
         }
     }

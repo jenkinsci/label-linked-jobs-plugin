@@ -165,6 +165,21 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void ignoresLabelsForMissingTriggerTargets(JenkinsRule j) throws Exception {
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        "missing-target",
+                        ResultCondition.SUCCESS,
+                        new NodeLabelBuildParameter("NODE", "unused-label"))));
+
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+
+        assertTrue(triggeredJobs.isEmpty());
+    }
+
+    @Test
     void findsTriggersInPostBuildActions(JenkinsRule j) throws Exception {
         FreeStyleProject target = createTarget(j);
         FreeStyleProject source = j.createFreeStyleProject("source");
