@@ -368,13 +368,6 @@ public class LabelDashboardAction implements RootAction {
             // try to process hudson.matrix.MatrixConfiguration, which are NOT TopLevelItem
             // but are apparently part of the getAllItems loop
             Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
-                // if job.getAssignedLabel is null then the job can run
-                // anywhere, so we're fine - that is, assuming there's more
-                // than one node/slave in the infra
-                continue;
-            }
-
             Node node = isSingleNode(jobLabel);
             // that fact that the job can run on a single-node
             // is indicated by node being not null
