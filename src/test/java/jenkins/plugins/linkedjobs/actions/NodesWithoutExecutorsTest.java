@@ -41,6 +41,23 @@ class NodesWithoutExecutorsTest {
     }
 
     @Test
+    void disabledJobsDoNotProduceOrphanWarnings() throws Exception {
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.setAssignedLabel(Label.get("missing"));
+        disabled.disable();
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        enabled.setAssignedLabel(Label.get("missing"));
+
+        assertEquals(
+                List.of("enabled", "label-less", "on-built-in"),
+                names(dashboard().getOrphanedJobs()));
+        disabled.enable();
+        assertEquals(
+                List.of("disabled", "enabled", "label-less", "on-built-in"),
+                names(dashboard().getOrphanedJobs()));
+    }
+
+    @Test
     void dashboardIgnoresNodesWithoutExecutors() {
         LabelDashboardAction dashboard = dashboard();
 
