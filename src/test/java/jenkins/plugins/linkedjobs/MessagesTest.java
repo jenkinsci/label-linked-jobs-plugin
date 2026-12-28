@@ -76,6 +76,7 @@ public class MessagesTest {
     void englishTextIsUnchanged() {
         assertEquals("Linked Jobs", Messages.AbstractLinkedJobsAction_DisplayName());
         assertEquals("Labels Dashboard", Messages.LabelDashboardAction_DisplayName());
+        assertEquals("agent Linked Jobs", Messages.ComputerLinkedJobsAction_Title("agent"));
         assertEquals("linux Linked Jobs", Messages.LabelLinkedJobsAction_Title("linux"));
         assertEquals("linux Linked Jobs", Messages.ComputerLinkedJobsAction_Title("linux"));
         assertEquals("Activate plugin to list projects linked to this label", Messages.LabelExtension_DisplayName());
