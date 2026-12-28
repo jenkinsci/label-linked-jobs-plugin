@@ -402,7 +402,7 @@ public class LabelDashboardAction implements RootAction {
         HashMap<Node, NodeData> tmpResult = new HashMap<Node, NodeData>();
 
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
-            if (!(job instanceof TopLevelItem)) {
+            if (!(job instanceof TopLevelItem) || job.isDisabled()) {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
@@ -427,24 +427,35 @@ public class LabelDashboardAction implements RootAction {
         // then scan the list of triggered jobs
         for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
                 jobData().triggered().entrySet()) {
+            var enabledTargets = entry.getValue().values().stream()
+                    .filter(job -> !job.getTriggeredJob().isDisabled())
+                    .toList();
+            if (enabledTargets.isEmpty()) {
+                continue;
+            }
             Node node = isSingleNode(entry.getKey());
             if (node != null) {
                 if (!tmpResult.containsKey(node)) {
                     tmpResult.put(node, new NodeData(node));
                 }
-                tmpResult.get(node).addTriggeredJobs(entry.getValue().values());
+                tmpResult.get(node).addTriggeredJobs(enabledTargets);
             }
         }
 
         // then scan the list of jobs using default value for their Label parameter
         for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry :
                 jobData().defaults().entrySet()) {
+            var enabledJobs =
+                    entry.getValue().stream().filter(job -> !job.isDisabled()).toList();
+            if (enabledJobs.isEmpty()) {
+                continue;
+            }
             Node node = isSingleNode(entry.getKey());
             if (node != null) {
                 if (!tmpResult.containsKey(node)) {
                     tmpResult.put(node, new NodeData(node));
                 }
-                tmpResult.get(node).addJobsWithDefaultValue(entry.getValue());
+                tmpResult.get(node).addJobsWithDefaultValue(enabledJobs);
             }
         }
 

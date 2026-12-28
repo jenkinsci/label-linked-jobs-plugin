@@ -44,6 +44,32 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 class LabelDashboardActionTest {
 
     @Test
+    void excludesDisabledJobsFromSingleNodeWarnings(JenkinsRule j) throws Exception {
+        j.createSlave("sole-agent", "sole-label", null);
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        enabled.setAssignedLabel(Label.get("sole-label"));
+        disabled.setAssignedLabel(Label.get("sole-label"));
+        disabled.disable();
+        disabled.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "sole-label")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        disabled.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "sole-label")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var agent = dashboard.getSingleNodeJobs().stream()
+                .filter(node -> node.getName().equals("sole-agent"))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(List.of(enabled), agent.getJobs());
+        assertEquals(0, agent.getTriggeredJobsCount());
+        assertEquals(List.of(), agent.getJobsWithLabelDefaultValue());
+    }
+
+    @Test
     void excludesNonmatchingSelfLabelExpressionsFromAgentJobs(JenkinsRule j) throws Exception {
         j.createSlave("agent-a", "linux", null);
         FreeStyleProject matching = j.createFreeStyleProject("matching");
