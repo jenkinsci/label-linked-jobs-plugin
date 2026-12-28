@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import jenkins.plugins.linkedjobs.Messages;
 import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.settings.GlobalSettings;
@@ -58,6 +59,10 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
         // for now only store the computer reference
         // calculation is done when requested by display
         this.computer = c;
+    }
+
+    public String getTitle() {
+        return Messages.ComputerLinkedJobsAction_Title(computer.getDisplayName());
     }
 
     public Node getNode() {
