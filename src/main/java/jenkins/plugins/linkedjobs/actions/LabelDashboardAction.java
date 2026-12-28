@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobDisplayFilter;
 import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.helpers.TriggeredJobsHelper;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
@@ -79,6 +80,10 @@ public class LabelDashboardAction implements RootAction {
 
     public String getUrlName() {
         return "labelsdashboard";
+    }
+
+    public boolean getEnabledOnly() {
+        return JobDisplayFilter.enabledOnly();
     }
 
     public boolean getDashboardOrphanedJobsDetailedView() {
@@ -259,6 +264,9 @@ public class LabelDashboardAction implements RootAction {
 
         ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>();
         result.addAll(tmpResult.values());
+        if (getEnabledOnly()) {
+            result.forEach(LabelAtomData::removeDisabledJobs);
+        }
         // sort labels alphabetically by name
         Collections.sort(result);
         return result;
@@ -287,7 +295,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
             Label jobLabel = job.getAssignedLabel();
-            if (jobLabel == null) {
+            if (jobLabel == null && (!getEnabledOnly() || !job.isDisabled())) {
                 noLabelsJobs.add(job);
             }
         }
@@ -394,7 +402,7 @@ public class LabelDashboardAction implements RootAction {
         HashMap<Node, NodeData> tmpResult = new HashMap<Node, NodeData>();
 
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
-            if (!(job instanceof TopLevelItem)) {
+            if (!(job instanceof TopLevelItem) || job.isDisabled()) {
                 // consider only TopLevelItem - not 100% sure why, though...
                 continue;
             }
@@ -419,29 +427,44 @@ public class LabelDashboardAction implements RootAction {
         // then scan the list of triggered jobs
         for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
                 jobData().triggered().entrySet()) {
+            var enabledTargets = entry.getValue().values().stream()
+                    .filter(job -> !job.getTriggeredJob().isDisabled())
+                    .toList();
+            if (enabledTargets.isEmpty()) {
+                continue;
+            }
             Node node = isSingleNode(entry.getKey());
             if (node != null) {
                 if (!tmpResult.containsKey(node)) {
                     tmpResult.put(node, new NodeData(node));
                 }
-                tmpResult.get(node).addTriggeredJobs(entry.getValue().values());
+                tmpResult.get(node).addTriggeredJobs(enabledTargets);
             }
         }
 
         // then scan the list of jobs using default value for their Label parameter
         for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry :
                 jobData().defaults().entrySet()) {
+            var enabledJobs =
+                    entry.getValue().stream().filter(job -> !job.isDisabled()).toList();
+            if (enabledJobs.isEmpty()) {
+                continue;
+            }
             Node node = isSingleNode(entry.getKey());
             if (node != null) {
                 if (!tmpResult.containsKey(node)) {
                     tmpResult.put(node, new NodeData(node));
                 }
-                tmpResult.get(node).addJobsWithDefaultValue(entry.getValue());
+                tmpResult.get(node).addJobsWithDefaultValue(enabledJobs);
             }
         }
 
         ArrayList<NodeData> result = new ArrayList<NodeData>(tmpResult.size());
         result.addAll(tmpResult.values());
+        if (getEnabledOnly()) {
+            result.forEach(NodeData::removeDisabledJobs);
+            result.removeIf(NodeData::isEmpty);
+        }
         // sort list by node names
         Collections.sort(result);
         return result;
@@ -509,6 +532,9 @@ public class LabelDashboardAction implements RootAction {
 
         ArrayList<NodeData> result = new ArrayList<NodeData>();
         result.addAll(tmpResult.values());
+        if (getEnabledOnly()) {
+            result.forEach(NodeData::removeDisabledJobs);
+        }
         // sort nodes alphabetically by display name
         Collections.sort(result);
         return result;

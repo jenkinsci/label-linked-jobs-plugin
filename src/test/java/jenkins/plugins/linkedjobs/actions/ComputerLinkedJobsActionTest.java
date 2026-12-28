@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
+import hudson.model.Node;
 import hudson.slaves.DumbSlave;
 import java.util.List;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
