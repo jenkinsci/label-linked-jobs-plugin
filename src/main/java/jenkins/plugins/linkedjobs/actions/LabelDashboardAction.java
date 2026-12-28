@@ -331,7 +331,7 @@ public class LabelDashboardAction implements RootAction {
                 continue;
             }
 
-            if (isOrphanedLabel(job.getAssignedLabel())) {
+            if (!job.isDisabled() && isOrphanedLabel(job.getAssignedLabel())) {
                 orphanedJobs.add(job);
             }
         }
