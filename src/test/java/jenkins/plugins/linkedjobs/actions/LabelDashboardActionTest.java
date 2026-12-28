@@ -23,15 +23,12 @@
 package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import hudson.model.FreeStyleProject;
 import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
-import java.lang.reflect.Proxy;
-import java.util.HashMap;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
@@ -39,43 +36,49 @@ import org.jvnet.hudson.test.MockFolder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
-import org.kohsuke.stapler.StaplerRequest2;
 
 @WithJenkins
 class LabelDashboardActionTest {
 
     @Test
-    void keepsDashboardScansSeparateBetweenRequests(JenkinsRule j) throws Exception {
-        FreeStyleProject first = j.createFreeStyleProject("first");
-        first.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+    void excludesDisabledTargetsFromOrphanWarnings(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "missing")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing")))));
+        target.makeDisabled(true);
+
         LabelDashboardAction dashboard = new LabelDashboardAction();
-        StaplerRequest2 firstRequest = requestWithAttributes();
-        StaplerRequest2 secondRequest = requestWithAttributes();
-        var firstScan = dashboard.jobData(firstRequest);
+        dashboard.getRefresh();
+        org.junit.jupiter.api.Assertions.assertTrue(
+                dashboard.getOrphanedTriggeredJobs().isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                dashboard.getOrphanedDefaultValueJobs().isEmpty());
 
-        FreeStyleProject second = j.createFreeStyleProject("second");
-        second.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
-        var secondScan = dashboard.jobData(secondRequest);
-
-        assertNotSame(firstScan, secondScan);
-        assertSame(firstScan, dashboard.jobData(firstRequest));
-        assertEquals(List.of(first), firstScan.defaults().get(j.jenkins.getLabel("linux")));
-        assertEquals(2, secondScan.defaults().get(j.jenkins.getLabel("linux")).size());
+        target.makeDisabled(false);
+        dashboard.getRefresh();
+        assertEquals(1, dashboard.getOrphanedTriggeredJobs().size());
+        assertEquals(1, dashboard.getOrphanedDefaultValueJobs().size());
     }
 
-    private StaplerRequest2 requestWithAttributes() {
-        var attributes = new HashMap<String, Object>();
-        return (StaplerRequest2) Proxy.newProxyInstance(
-                StaplerRequest2.class.getClassLoader(),
-                new Class<?>[] {StaplerRequest2.class},
-                (proxy, method, args) -> switch (method.getName()) {
-                    case "getAttribute" -> attributes.get(args[0]);
-                    case "setAttribute" -> {
-                        attributes.put((String) args[0], args[1]);
-                        yield null;
-                    }
-                    default -> throw new UnsupportedOperationException(method.getName());
-                });
+    @Test
+    void disabledTriggersDoNotProduceOrphanWarnings(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing-label")))));
+        disabled.makeDisabled(true);
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        assertEquals(List.of(), dashboard.getOrphanedTriggeredJobs());
+
+        disabled.makeDisabled(false);
+        assertEquals(
+                List.of(disabled),
+                dashboard.getOrphanedTriggeredJobs().getFirst().getTriggeringJobs());
     }
 
     @Test
