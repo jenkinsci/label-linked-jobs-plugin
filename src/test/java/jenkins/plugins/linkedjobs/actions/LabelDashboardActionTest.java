@@ -41,6 +41,26 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 class LabelDashboardActionTest {
 
     @Test
+    void combinesTriggersForTheSameOrphanedTargetAcrossLabels(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject first = j.createFreeStyleProject("first");
+        FreeStyleProject second = j.createFreeStyleProject("second");
+        first.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing-a")))));
+        second.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing-b")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var orphaned = dashboard.getOrphanedTriggeredJobs();
+        assertEquals(1, orphaned.size());
+        assertSame(target, orphaned.getFirst().getTriggeredJob());
+        assertEquals(List.of(first, second), orphaned.getFirst().getTriggeringJobs());
+    }
+
+    @Test
     void groupsJobsOnceWhenSeveralLabelsMatchTheSameAgent(JenkinsRule j) throws Exception {
         j.createSlave("agent", "linux x64", null);
         FreeStyleProject target = j.createFreeStyleProject("target");

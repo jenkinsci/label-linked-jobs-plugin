@@ -288,13 +288,22 @@ public class LabelDashboardAction implements RootAction {
     // because their triggering jobs trigger them with a label that is compatible
     // with no nodes - JENKINS-27588 - nor clouds - JENKINS-32445
     public List<TriggeredJob> getOrphanedTriggeredJobs() {
-        ArrayList<TriggeredJob> orphanedJobs = new ArrayList<TriggeredJob>();
+        HashMap<AbstractProject<?, ?>, TriggeredJob> byTarget = new HashMap<>();
         for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
             if (isOrphanedLabel(entry.getKey())) {
-                // all these triggered jobs are in trouble!
-                orphanedJobs.addAll(entry.getValue().values());
+                for (TriggeredJob job : entry.getValue().values()) {
+                    for (AbstractProject<?, ?> trigger : job.getTriggeringJobs()) {
+                        TriggeredJob existing = byTarget.get(job.getTriggeredJob());
+                        if (existing == null) {
+                            byTarget.put(job.getTriggeredJob(), new TriggeredJob(job.getTriggeredJob(), trigger));
+                        } else {
+                            existing.addTriggeringJob(trigger);
+                        }
+                    }
+                }
             }
         }
+        ArrayList<TriggeredJob> orphanedJobs = new ArrayList<>(byTarget.values());
         orphanedJobs.sort(Comparator.comparing(job -> job.getTriggeredJob().getFullDisplayName()));
         return orphanedJobs;
     }
