@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import hudson.model.FreeStyleProject;
+import hudson.model.Label;
 import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
@@ -39,6 +40,37 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 
 @WithJenkins
 class LabelDashboardActionTest {
+
+    @Test
+    void excludesNonmatchingSelfLabelExpressionsFromAgentJobs(JenkinsRule j) throws Exception {
+        j.createSlave("agent-a", "linux", null);
+        FreeStyleProject matching = j.createFreeStyleProject("matching");
+        matching.setAssignedLabel(Label.get("agent-a && linux"));
+        FreeStyleProject excluded = j.createFreeStyleProject("excluded");
+        excluded.setAssignedLabel(Label.get("agent-a && windows"));
+        FreeStyleProject negated = j.createFreeStyleProject("negated");
+        negated.setAssignedLabel(Label.get("!agent-a"));
+
+        FreeStyleProject parameterized = j.createFreeStyleProject("parameterized");
+        parameterized.addProperty(
+                new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "agent-a && windows")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        parameterized.getName(),
+                        null,
+                        List.of(new NodeLabelBuildParameter("NODE", "agent-a && windows")))));
+
+        var agent = new LabelDashboardAction()
+                .getNodesData().stream()
+                        .filter(node -> node.getName().equals("agent-a"))
+                        .findFirst()
+                        .orElseThrow();
+
+        assertEquals(List.of(matching), agent.getJobs());
+        assertEquals(List.of(), agent.getJobsWithLabelDefaultValue());
+        assertEquals(0, agent.getTriggeredJobsCount());
+    }
 
     @Test
     void excludesDisabledTargetsFromOrphanWarnings(JenkinsRule j) throws Exception {

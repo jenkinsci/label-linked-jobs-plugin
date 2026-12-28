@@ -450,10 +450,14 @@ public class LabelDashboardAction implements RootAction {
     public Collection<NodeData> getNodesData() {
         HashMap<LabelAtom, NodeData> tmpResult = new HashMap<LabelAtom, NodeData>();
 
+        HashMap<LabelAtom, Node> nodesBySelfLabel = new HashMap<>();
+        nodesBySelfLabel.put(Jenkins.get().getSelfLabel(), Jenkins.get());
+
         // prefill the results with all nodes
         tmpResult.put(Jenkins.get().getSelfLabel(), new NodeData(Jenkins.get()));
         for (Node node : Jenkins.get().getNodes()) {
             tmpResult.put(node.getSelfLabel(), new NodeData(node));
+            nodesBySelfLabel.put(node.getSelfLabel(), node);
         }
 
         // This loop is directly inspired from hudson.model.Label.getTiedJobs()
@@ -469,7 +473,7 @@ public class LabelDashboardAction implements RootAction {
             }
 
             for (LabelAtom labelAtom : assignedLabel.listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
+                if (nodesBySelfLabel.containsKey(labelAtom) && assignedLabel.matches(nodesBySelfLabel.get(labelAtom))) {
                     // ok, this corresponds to a node's self label. Let's use it
                     tmpResult.get(labelAtom).addJob(job);
                 }
@@ -480,7 +484,8 @@ public class LabelDashboardAction implements RootAction {
         for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
                 jobData().triggered().entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
+                if (nodesBySelfLabel.containsKey(labelAtom)
+                        && entry.getKey().matches(nodesBySelfLabel.get(labelAtom))) {
                     tmpResult.get(labelAtom).addTriggeredJobs(entry.getValue().values());
                 }
             }
@@ -490,7 +495,8 @@ public class LabelDashboardAction implements RootAction {
         for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry :
                 jobData().defaults().entrySet()) {
             for (LabelAtom labelAtom : entry.getKey().listAtoms()) {
-                if (tmpResult.containsKey(labelAtom)) {
+                if (nodesBySelfLabel.containsKey(labelAtom)
+                        && entry.getKey().matches(nodesBySelfLabel.get(labelAtom))) {
                     tmpResult.get(labelAtom).addJobsWithDefaultValue(entry.getValue());
                 }
             }
