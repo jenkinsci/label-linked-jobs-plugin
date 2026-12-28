@@ -93,6 +93,11 @@ public class LabelDashboardAction implements RootAction {
         return GlobalSettings.get().getShowLabellessJobs();
     }
 
+    /** Used by the shared jobs table to display the number of eligible agents. */
+    public int getMatchingNodeCount(AbstractProject<?, ?> job) {
+        return jenkins.plugins.linkedjobs.helpers.NodesHelper.getMatchingNodeCount(job);
+    }
+
     // Cache the scan on the request, since this root action is shared by all users.
     public boolean getRefresh() {
         var request = Stapler.getCurrentRequest2();
