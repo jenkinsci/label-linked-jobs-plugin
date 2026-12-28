@@ -29,12 +29,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.slaves.DumbSlave;
+import java.util.List;
+import jenkins.plugins.linkedjobs.model.JobsGroup;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
 @WithJenkins
 public class ComputerLinkedJobsActionTest {
+
+    @Test
+    void selectingExclusiveGroupsDoesNotModifyTheOriginalList(JenkinsRule j) throws Exception {
+        j.jenkins.setNumExecutors(0);
+        var agent = j.createSlave("first", "unique shared", null);
+        j.createSlave("second", "shared", null);
+        JobsGroup unique = new JobsGroup(Label.get("unique"));
+        JobsGroup shared = new JobsGroup(Label.get("shared"));
+        var groups = List.of(unique, shared);
+
+        var action = new ComputerLinkedJobsAction(agent.toComputer());
+        assertEquals(List.of(unique), action.getExclusiveJobs(groups));
+        assertEquals(List.of(unique, shared), groups);
+    }
 
     @Test
     void agentLinkedJobsPageHasAnAgentSpecificTitle(JenkinsRule j) throws Exception {
