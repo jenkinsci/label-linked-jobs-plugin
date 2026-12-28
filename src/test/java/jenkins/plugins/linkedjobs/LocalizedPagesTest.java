@@ -112,6 +112,25 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void dashboardCanFilterDisabledJobsWithoutChangingTheDefault(JenkinsRule j) throws Exception {
+        job(j, "enabled", "linux");
+        job(j, "disabled", "linux").disable();
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage all = wc.goTo("labelsdashboard/");
+        HtmlPage enabled = wc.goTo("labelsdashboard/?enabledOnly=true");
+        String row = "//tr[td[@class='label']/a='linux']";
+        DomElement allCount = all.getFirstByXPath(row + "/td[2]");
+        DomElement enabledCount = enabled.getFirstByXPath(row + "/td[2]");
+        assertNotNull(allCount);
+        assertNotNull(enabledCount);
+        assertEquals("2", allCount.asNormalizedText());
+        assertEquals("1", enabledCount.asNormalizedText());
+        assertNotNull(enabled.getFirstByXPath("//a[@href='?enabledOnly=false']"));
+    }
+
+    @Test
     void dashboardMarksLabelsWithOnlyZeroExecutorAgentsAsUnserved(JenkinsRule j) throws Exception {
         var disabled = j.createSlave("no-executors", "offline-only", null);
         disabled.setNumExecutors(0);
