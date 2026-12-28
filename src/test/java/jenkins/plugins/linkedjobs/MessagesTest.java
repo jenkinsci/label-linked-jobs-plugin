@@ -69,7 +69,7 @@ public class MessagesTest {
             assertFalse(text.contains("{") || text.contains("}"), m.getName() + " has an unfilled argument: " + text);
             checked.add(m.getName());
         }
-        assertEquals(8, checked.size(), "messages checked: " + checked);
+        assertEquals(9, checked.size(), "messages checked: " + checked);
     }
 
     @Test
@@ -77,6 +77,7 @@ public class MessagesTest {
         assertEquals("Linked Jobs", Messages.AbstractLinkedJobsAction_DisplayName());
         assertEquals("Labels Dashboard", Messages.LabelDashboardAction_DisplayName());
         assertEquals("linux Linked Jobs", Messages.LabelLinkedJobsAction_Title("linux"));
+        assertEquals("linux Linked Jobs", Messages.ComputerLinkedJobsAction_Title("linux"));
         assertEquals("Activate plugin to list projects linked to this label", Messages.LabelExtension_DisplayName());
         assertEquals("Label Linked Jobs", Messages.LabelLinkedJobsCategory_DisplayName());
         assertEquals(
