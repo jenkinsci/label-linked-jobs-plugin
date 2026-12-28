@@ -1,6 +1,7 @@
 package jenkins.plugins.linkedjobs.helpers;
 
 import edu.umd.cs.findbugs.annotations.CheckForNull;
+import hudson.model.AbstractProject;
 import hudson.model.Label;
 import hudson.model.Node;
 import hudson.slaves.Cloud;
@@ -39,6 +40,11 @@ public final class NodesHelper {
         List<Node> result = getNodesWithExecutors();
         result.removeIf(node -> label == null ? node.getMode() == Node.Mode.EXCLUSIVE : !label.matches(node));
         return result;
+    }
+
+    /** @return the number of configured nodes that can run the job */
+    public static int getMatchingNodeCount(AbstractProject<?, ?> job) {
+        return getNodesFor(job.getAssignedLabel()).size();
     }
 
     /**

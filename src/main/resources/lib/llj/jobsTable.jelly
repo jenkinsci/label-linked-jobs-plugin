@@ -19,7 +19,6 @@
     </thead>
     <tbody>
       <j:forEach var="job" items="${jobs}">
-        <j:set var="jobLabel" value="${job.assignedLabel}" />
         <j:set var="lastBuild" value="${job.lastBuild}" />
         <tr>
           <td><a href="${job.absoluteUrl}" class="model-link">${job.fullDisplayName}</a></td>
@@ -27,17 +26,8 @@
             <l:icon src="${job.iconColor.iconClassName}" tooltip="${job.iconColor.description}" />
           </td>
           <td>${job.assignedLabelString}</td>
-          <j:choose>
-            <j:when test="${jobLabel == null}">
-              <td data-order="0">-</td>
-            </j:when>
-            <j:otherwise>
-              <j:invokeStatic var="matchingNodes" className="jenkins.plugins.linkedjobs.helpers.NodesHelper" method="getNodesFor">
-                <j:arg type="hudson.model.Label" value="${jobLabel}"/>
-              </j:invokeStatic>
-              <td data-order="${matchingNodes.size()}">${matchingNodes.size()}</td>
-            </j:otherwise>
-          </j:choose>
+          <j:set var="matchingNodeCount" value="${it.getMatchingNodeCount(job)}" />
+          <td data-order="${matchingNodeCount}">${matchingNodeCount}</td>
           <j:choose>
             <j:when test="${lastBuild == null}">
               <td data-order="0">-</td>
