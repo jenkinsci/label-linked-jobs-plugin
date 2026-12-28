@@ -24,8 +24,10 @@ package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
+import hudson.model.Label;
 import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
@@ -103,5 +105,74 @@ class LabelDashboardActionTest {
         assertEquals(1, orphaned.size());
         assertSame(target, orphaned.getFirst().getTriggeredJob());
         assertEquals(List.of(trigger), orphaned.getFirst().getTriggeringJobs());
+    }
+
+    @Test
+    void findsOrphanedSingleAgentAndLabellessJobs(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject free = j.createFreeStyleProject("free");
+        FreeStyleProject orphan = j.createFreeStyleProject("orphan");
+        orphan.setAssignedLabel(j.jenkins.getLabel("missing"));
+        FreeStyleProject single = j.createFreeStyleProject("single");
+        single.setAssignedLabel(j.jenkins.getLabel("linux"));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+
+        assertEquals(List.of(free), dashboard.getJobsWithNoLabels());
+        assertEquals(List.of(orphan), dashboard.getOrphanedJobs());
+        var nodes = dashboard.getSingleNodeJobs();
+        assertEquals(1, nodes.size());
+        assertEquals("agent", nodes.get(0).getName());
+        assertEquals(List.of(single), nodes.get(0).getJobs());
+    }
+
+    @Test
+    void cloudLabelIsNotOrphaned(JenkinsRule j) throws Exception {
+        j.jenkins.clouds.add(new NodesWithoutExecutorsTest.TestCloud(false) {
+            @Override
+            public boolean canProvision(CloudState state) {
+                return Label.get("cloudy").equals(state.getLabel());
+            }
+        });
+        FreeStyleProject job = j.createFreeStyleProject("job");
+        job.setAssignedLabel(j.jenkins.getLabel("cloudy"));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+
+        assertTrue(dashboard.getOrphanedJobs().isEmpty());
+        assertEquals(1, dashboard.getLabelsData().get(0).getCloudsCount());
+    }
+
+    @Test
+    void reportsOrphanedLabelParameterDefaults(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("job");
+        job.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("OS", "", "missing")));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+
+        assertEquals(List.of(job), List.copyOf(dashboard.getOrphanedDefaultValueJobs()));
+    }
+
+    @Test
+    void apiListsJobsAndTriggeredJobs(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.setAssignedLabel(j.jenkins.getLabel("linux"));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+
+        var label = j.getJSON("labelsdashboard/api/json")
+                .getJSONObject()
+                .getJSONArray("labels")
+                .getJSONObject(0);
+
+        assertEquals("linux", label.getString("label"));
+        assertEquals(1, label.getInt("jobsCount"));
+        assertEquals(1, label.getInt("triggeredJobsCount"));
     }
 }
