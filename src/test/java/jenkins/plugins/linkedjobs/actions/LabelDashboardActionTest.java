@@ -41,6 +41,29 @@ import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLab
 class LabelDashboardActionTest {
 
     @Test
+    void excludesDisabledTargetsFromOrphanWarnings(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "missing")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing")))));
+        target.makeDisabled(true);
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        org.junit.jupiter.api.Assertions.assertTrue(
+                dashboard.getOrphanedTriggeredJobs().isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                dashboard.getOrphanedDefaultValueJobs().isEmpty());
+
+        target.makeDisabled(false);
+        dashboard.getRefresh();
+        assertEquals(1, dashboard.getOrphanedTriggeredJobs().size());
+        assertEquals(1, dashboard.getOrphanedDefaultValueJobs().size());
+    }
+
+    @Test
     void combinesTriggersForTheSameOrphanedTargetAcrossLabels(JenkinsRule j) throws Exception {
         FreeStyleProject target = j.createFreeStyleProject("target");
         FreeStyleProject first = j.createFreeStyleProject("first");

@@ -292,6 +292,9 @@ public class LabelDashboardAction implements RootAction {
         for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry : m_triggeredJobsByLabel.entrySet()) {
             if (isOrphanedLabel(entry.getKey())) {
                 for (TriggeredJob job : entry.getValue().values()) {
+                    if (job.getTriggeredJob().isDisabled()) {
+                        continue;
+                    }
                     for (AbstractProject<?, ?> trigger : job.getTriggeringJobs()) {
                         TriggeredJob existing = byTarget.get(job.getTriggeredJob());
                         if (existing == null) {
@@ -313,7 +316,7 @@ public class LabelDashboardAction implements RootAction {
         for (Map.Entry<Label, List<AbstractProject<?, ?>>> entry : m_jobsByDefaultLabel.entrySet()) {
             if (isOrphanedLabel(entry.getKey())) {
                 // all these triggered jobs are in trouble!
-                orphanedJobs.addAll(entry.getValue());
+                entry.getValue().stream().filter(job -> !job.isDisabled()).forEach(orphanedJobs::add);
             }
         }
         var sorted = new ArrayList<>(orphanedJobs);
