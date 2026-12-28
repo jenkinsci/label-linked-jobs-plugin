@@ -112,6 +112,25 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void dashboardMarksLabelsWithOnlyZeroExecutorAgentsAsUnserved(JenkinsRule j) throws Exception {
+        var disabled = j.createSlave("no-executors", "offline-only", null);
+        disabled.setNumExecutors(0);
+        job(j, "build-offline", "offline-only");
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("labelsdashboard/");
+        DomElement row = page.getFirstByXPath("//tr[td[@class='label']/a='offline-only']");
+        assertNotNull(row);
+        DomElement count = row.getFirstByXPath("./td[5]");
+        assertNotNull(count);
+        assertEquals("0", count.asNormalizedText());
+        assertFalse(row.getByXPath(
+                        ".//*[@tooltip='Label not served by any agent or cloud. You should verify your configuration.']")
+                .isEmpty());
+    }
+
+    @Test
     void labelsDashboardWithNothingToReport(JenkinsRule j) throws Exception {
         j.jenkins.setMode(Node.Mode.EXCLUSIVE);
         String text = pageText(j, "labelsdashboard/");
@@ -141,6 +160,24 @@ public class LocalizedPagesTest {
                             .isEmpty(),
                     job);
         }
+    }
+
+    @Test
+    void matchingNodeCountExcludesAgentsWithoutExecutors(JenkinsRule j) throws Exception {
+        j.createSlave("ready", "linux", null);
+        var disabled = j.createSlave("no-executors", "linux", null);
+        disabled.setNumExecutors(0);
+        job(j, "build-linux", "linux");
+        activate(j.jenkins.getLabelAtom("linux"));
+        GlobalSettings.get().setDetailedView(false);
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/linux/linkedjobs");
+        DomElement count = page.getFirstByXPath("//tr[td/a='build-linux']/td[4]");
+        assertNotNull(count);
+        assertEquals("1", count.asNormalizedText());
+        assertEquals("1", count.getAttribute("data-order"));
     }
 
     @Test
@@ -177,6 +214,20 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void cloudProvisionedLabelsDoNotShowNoAgentWarning(JenkinsRule j) throws Exception {
+        j.jenkins.clouds.add(new TestCloud("dynamic-cloud", "cloud-only"));
+        job(j, "cloud-job", "cloud-only");
+        activate(j.jenkins.getLabelAtom("cloud-only"));
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/cloud-only/linkedjobs");
+        assertTrue(page.asNormalizedText().contains("dynamic-cloud"));
+        assertTrue(page.getByXPath("//div[contains(@class, 'jenkins-alert-warning')]")
+                .isEmpty());
+    }
+
+    @Test
     void computerLinkedJobsPage(JenkinsRule j) throws Exception {
         populate(j);
         String text = pageText(j, "computer/agent1/linkedjobs");
@@ -200,11 +251,21 @@ public class LocalizedPagesTest {
         String text = pageText(j, "computer/(built-in)/linkedjobs");
         assertContainsAll(
                 text,
-                "This agent has no labels configured, so no jobs can be linked to it",
+                "This agent has no additional labels configured.",
                 "Configure Label",
                 "There are no jobs that are linked to this agent, based on label configuration.",
                 "There are no single-agent jobs that can run only on this agent. Well done with your configuration!");
         assertNoRawKey(text);
+    }
+
+    @Test
+    void agentWithoutAdditionalLabelsCanStillHaveLinkedJobs(JenkinsRule j) throws Exception {
+        j.createSlave("solo-agent", "", null);
+        job(j, "build-on-solo", "solo-agent");
+
+        String text = pageText(j, "computer/solo-agent/linkedjobs");
+        assertContainsAll(text, "This agent has no additional labels configured.", "build-on-solo");
+        assertFalse(text.contains("no jobs can be linked to it"));
     }
 
     @Test

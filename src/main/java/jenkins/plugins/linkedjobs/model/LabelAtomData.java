@@ -77,7 +77,7 @@ public class LabelAtomData extends AbstractJobsGroup implements Comparable<Label
 
     @Exported
     public int getNodesCount() {
-        return nodes.size();
+        return (int) nodes.stream().filter(node -> node.getNumExecutors() > 0).count();
     }
 
     // JENKINS-32445
