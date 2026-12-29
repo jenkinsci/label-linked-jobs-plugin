@@ -168,12 +168,6 @@ public class LabelDashboardAction implements RootAction {
         getRefresh();
         List<LabelAtomData> labels = getLabelsData();
         Collection<NodeData> nodes = getNodesData();
-        if (nodes.size() == 0 || labels.size() == 0) {
-            getRefresh();
-            nodes = getNodesData();
-            labels = getLabelsData();
-        }
-
         return new Api(new Data(labels, nodes));
     }
 
@@ -427,9 +421,26 @@ public class LabelDashboardAction implements RootAction {
         // then scan the list of triggered jobs
         for (Map.Entry<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> entry :
                 jobData().triggered().entrySet()) {
-            var enabledTargets = entry.getValue().values().stream()
-                    .filter(job -> !job.getTriggeredJob().isDisabled())
-                    .toList();
+            List<TriggeredJob> enabledTargets = new ArrayList<>();
+            for (TriggeredJob job : entry.getValue().values()) {
+                if (job.getTriggeredJob().isDisabled()) {
+                    continue;
+                }
+                TriggeredJob enabled = null;
+                for (AbstractProject<?, ?> source : job.getTriggeringJobs()) {
+                    if (source.isDisabled()) {
+                        continue;
+                    }
+                    if (enabled == null) {
+                        enabled = new TriggeredJob(job.getTriggeredJob(), source);
+                    } else {
+                        enabled.addTriggeringJob(source);
+                    }
+                }
+                if (enabled != null) {
+                    enabledTargets.add(enabled);
+                }
+            }
             if (enabledTargets.isEmpty()) {
                 continue;
             }

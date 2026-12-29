@@ -61,7 +61,7 @@ public class TriggeredJobsHelper {
                         List<String> agents = ((NodeParameterDefinition) pdef).getDefaultSlaves();
                         if (agents != null) {
                             for (String agent : agents) {
-                                if (agent.isEmpty() || Constants.ALL_NODES.equals(agent)) {
+                                if (agent == null || agent.isBlank() || Constants.ALL_NODES.equals(agent)) {
                                     continue;
                                 }
                                 Label label = Jenkins.get().getLabelAtom(agent);
@@ -124,8 +124,12 @@ public class TriggeredJobsHelper {
                                 triggeringJob);
                     } else if (parameter instanceof PredefinedBuildParameters predefined) {
                         // Predefined parameters can supply labels to downstream jobs.
+                        String properties = predefined.getProperties();
+                        if (properties == null || properties.isBlank()) {
+                            continue;
+                        }
                         Properties p = new Properties();
-                        try (StringReader reader = new StringReader(predefined.getProperties())) {
+                        try (StringReader reader = new StringReader(properties)) {
                             p.load(reader);
                         } catch (IOException | IllegalArgumentException e) {
                             LOGGER.log(
