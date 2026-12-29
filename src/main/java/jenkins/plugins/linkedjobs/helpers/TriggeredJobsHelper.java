@@ -61,7 +61,7 @@ public class TriggeredJobsHelper {
                         List<String> agents = ((NodeParameterDefinition) pdef).getDefaultSlaves();
                         if (agents != null) {
                             for (String agent : agents) {
-                                if (agent.isEmpty() || Constants.ALL_NODES.equals(agent)) {
+                                if (agent == null || agent.isBlank() || Constants.ALL_NODES.equals(agent)) {
                                     continue;
                                 }
                                 Label label = Jenkins.get().getLabelAtom(agent);
@@ -124,8 +124,12 @@ public class TriggeredJobsHelper {
                                 triggeringJob);
                     } else if (parameter instanceof PredefinedBuildParameters predefined) {
                         // Predefined parameters can supply labels to downstream jobs.
+                        String properties = predefined.getProperties();
+                        if (properties == null || properties.isBlank()) {
+                            continue;
+                        }
                         Properties p = new Properties();
-                        try (StringReader reader = new StringReader(predefined.getProperties())) {
+                        try (StringReader reader = new StringReader(properties)) {
                             p.load(reader);
                         } catch (IOException | IllegalArgumentException e) {
                             LOGGER.log(
@@ -300,7 +304,7 @@ public class TriggeredJobsHelper {
             List<AbstractProject> triggeredJobs,
             AbstractProject<?, ?> triggeringJob) {
 
-        if (!isSupportedLabel(strLabel)) {
+        if (triggeredJobs.isEmpty() || !isSupportedLabel(strLabel)) {
             return;
         }
 
@@ -314,16 +318,14 @@ public class TriggeredJobsHelper {
         }
 
         // scan the list of all triggered jobs
-        if (triggeredJobs != null) {
-            for (AbstractProject<?, ?> triggeredJob : triggeredJobs) {
-                // and store them, associated to the triggering job and currentLabel
-                TriggeredJob triggeredJobData = jobsTriggeredByCurrentLabel.get(triggeredJob);
-                if (triggeredJobData == null) {
-                    triggeredJobData = new TriggeredJob(triggeredJob, triggeringJob);
-                    jobsTriggeredByCurrentLabel.put(triggeredJob, triggeredJobData);
-                } else {
-                    triggeredJobData.addTriggeringJob(triggeringJob);
-                }
+        for (AbstractProject<?, ?> triggeredJob : triggeredJobs) {
+            // and store them, associated to the triggering job and currentLabel
+            TriggeredJob triggeredJobData = jobsTriggeredByCurrentLabel.get(triggeredJob);
+            if (triggeredJobData == null) {
+                triggeredJobData = new TriggeredJob(triggeredJob, triggeringJob);
+                jobsTriggeredByCurrentLabel.put(triggeredJob, triggeredJobData);
+            } else {
+                triggeredJobData.addTriggeringJob(triggeringJob);
             }
         }
     }

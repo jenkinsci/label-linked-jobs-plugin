@@ -34,6 +34,12 @@ THE SOFTWARE.
     <st:adjunct includes="jenkins.plugins.linkedjobs.actions.styles" />
 
     <l:main-panel>
+      <p>
+        <j:choose>
+          <j:when test="${it.enabledOnly}"><a href="?enabledOnly=false">${%ShowAllJobs}</a></j:when>
+          <j:otherwise><a href="?enabledOnly=true">${%ShowEnabledJobs}</a></j:otherwise>
+        </j:choose>
+      </p>
       <h2>${%LabelsOfAgent(it.owner.displayName)}</h2>
       <div class="llj-dashboard">
         <div>
@@ -58,13 +64,24 @@ THE SOFTWARE.
         <div>
           <h2>${%Linked jobs}</h2>
           <j:set var="groups" value="${it.linkedJobs}" />
+          <j:set var="labelLessJobs" value="${it.labelLessJobs}" />
           <j:choose>
-            <j:when test="${empty(groups)}">
+            <j:when test="${empty(groups) &amp;&amp; empty(labelLessJobs)}">
               <l:notice title="${%NoLinkedJobs}"
                         icon="symbol-search-outline plugin-ionicons-api"/>
             </j:when>
             <j:otherwise>
               <div class="llj-card-list">
+                <j:if test="${!empty(labelLessJobs)}">
+                  <l:card title="${%LabelLessJobs}">
+                    <j:if test="${it.detailedView}">
+                      <t:projectView jobs="${labelLessJobs}"/>
+                    </j:if>
+                    <j:if test="${!it.detailedView}">
+                      <llj:jobsTable id="llj-computer-labelless-jobs" jobs="${labelLessJobs}"/>
+                    </j:if>
+                  </l:card>
+                </j:if>
                 <j:forEach var="group" items="${groups}" varStatus="groupLoop">
                   <l:card title="${%JobsConfiguredWith(group.hasMoreThanOneJob ? 2 : 1, group.label)}" expandable="${rootURL}/${group.labelURL}">
                     <j:if test="${it.detailedView  and !empty(group.jobs)}">

@@ -24,20 +24,26 @@
 
 package jenkins.plugins.linkedjobs.actions;
 
+import hudson.model.AbstractProject;
 import hudson.model.Computer;
 import hudson.model.Label;
 import hudson.model.ModelObject;
 import hudson.model.Node;
+import hudson.model.TopLevelItem;
 import hudson.model.labels.LabelAtom;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
+import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobDisplayFilter;
 import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.settings.GlobalSettings;
+import org.kohsuke.accmod.Restricted;
+import org.kohsuke.accmod.restrictions.NoExternalUse;
 
 /**
  * For each Computer, Jenkins associates an object of this class to a Linked Jobs page
@@ -73,6 +79,10 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
         return computer;
     }
 
+    public boolean getEnabledOnly() {
+        return JobDisplayFilter.enabledOnly();
+    }
+
     public boolean getShowSingleNodeJobs() {
         return GlobalSettings.get().getShowSingleNodeJobs();
     }
@@ -98,25 +108,50 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
         return result;
     }
 
+    /**
+     * Used by {@code ComputerLinkedJobsAction/index.jelly} to list jobs without an assigned label.
+     * @return top-level jobs eligible to run on this agent without a label
+     */
+    @Restricted(NoExternalUse.class)
+    public List<AbstractProject<?, ?>> getLabelLessJobs() {
+        Node node = getNode();
+        if (node == null || !NodesHelper.getNodesFor(null).contains(node)) {
+            return List.of();
+        }
+        List<AbstractProject<?, ?>> jobs = new ArrayList<>();
+        for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
+            if (job instanceof TopLevelItem
+                    && job.getAssignedLabel() == null
+                    && (!getEnabledOnly() || !job.isDisabled())) {
+                jobs.add(job);
+            }
+        }
+        jobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
+        return jobs;
+    }
+
     // this function finds all jobs that can run only on this node because
     // of labels (mis-)configuration, thus with a potential non-redundancy
     // issue
     public List<JobsGroup> getExclusiveJobs(List<JobsGroup> groups) {
-        Iterator<JobsGroup> i = groups.iterator();
-        while (i.hasNext()) {
-            JobsGroup group = i.next();
-            if (!group.isSingleNode()) {
-                i.remove();
+        List<JobsGroup> exclusive = new ArrayList<>();
+        for (JobsGroup group : groups) {
+            if (group.isSingleNode()) {
+                exclusive.add(group);
             }
         }
-
-        return groups;
+        return exclusive;
     }
 
     // this function finds all jobs that could run on this node,
     // based on labels configuration, and groups them by label
     public List<JobsGroup> getLinkedJobs() {
-        return buildJobsGroups();
+        List<JobsGroup> groups = buildJobsGroups();
+        if (getEnabledOnly()) {
+            groups.forEach(JobsGroup::removeDisabledJobs);
+            groups.removeIf(JobsGroup::isEmpty);
+        }
+        return groups;
     }
 
     protected List<JobsGroup> buildResult(HashMap<Label, JobsGroup> tmpResult) {

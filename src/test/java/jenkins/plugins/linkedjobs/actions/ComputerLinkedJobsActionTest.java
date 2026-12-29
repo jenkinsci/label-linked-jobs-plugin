@@ -23,12 +23,15 @@
 package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.slaves.DumbSlave;
+import java.util.List;
+import jenkins.plugins.linkedjobs.model.JobsGroup;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
@@ -37,11 +40,48 @@ import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 public class ComputerLinkedJobsActionTest {
 
     @Test
+    void selectingExclusiveGroupsDoesNotModifyTheOriginalList(JenkinsRule j) throws Exception {
+        j.jenkins.setNumExecutors(0);
+        var agent = j.createSlave("first", "unique shared", null);
+        j.createSlave("second", "shared", null);
+        JobsGroup unique = new JobsGroup(Label.get("unique"));
+        JobsGroup shared = new JobsGroup(Label.get("shared"));
+        var groups = List.of(unique, shared);
+
+        var action = new ComputerLinkedJobsAction(agent.toComputer());
+        assertEquals(List.of(unique), action.getExclusiveJobs(groups));
+        assertEquals(List.of(unique, shared), groups);
+    }
+
+    @Test
     void agentLinkedJobsPageHasAnAgentSpecificTitle(JenkinsRule j) throws Exception {
         DumbSlave agent = j.createSlave("agent", "linux", null);
         try (var client = j.createWebClient()) {
             var page = client.getPage(agent, "linkedjobs");
             assertTrue(page.getTitleText().contains("agent Linked Jobs"));
+        }
+    }
+
+    @Test
+    void enabledFilterHidesDisabledLabeledAndUnlabeledJobs(JenkinsRule j) throws Exception {
+        DumbSlave agent = j.createSlave("agent", "linux", null);
+        FreeStyleProject labeled = j.createFreeStyleProject("labeled-disabled");
+        labeled.setAssignedLabel(Label.get("linux"));
+        labeled.disable();
+        FreeStyleProject unlabeled = j.createFreeStyleProject("unlabeled-disabled");
+        unlabeled.disable();
+        FreeStyleProject enabled = j.createFreeStyleProject("labeled-enabled");
+        enabled.setAssignedLabel(Label.get("linux"));
+
+        try (var client = j.createWebClient()) {
+            String all = client.getPage(agent, "linkedjobs/").asNormalizedText();
+            assertTrue(all.contains("labeled-disabled"));
+            assertTrue(all.contains("unlabeled-disabled"));
+            String filtered =
+                    client.getPage(agent, "linkedjobs/?enabledOnly=true").asNormalizedText();
+            assertTrue(filtered.contains("labeled-enabled"));
+            assertFalse(filtered.contains("labeled-disabled"));
+            assertFalse(filtered.contains("unlabeled-disabled"));
         }
     }
 

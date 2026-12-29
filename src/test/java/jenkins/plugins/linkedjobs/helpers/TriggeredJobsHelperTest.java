@@ -165,6 +165,48 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void ignoresBlankDefaultNodeNames(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("example-job");
+        List<String> agents = List.of(" ", "", "agent one");
+        job.addProperty(new ParametersDefinitionProperty(new NodeParameterDefinition(
+                "NODE", "", agents, agents, "multiSelectionDisallowed", new AllNodeEligibility())));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertEquals(1, jobsByDefaultLabel.size());
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("agent one")));
+    }
+
+    @Test
+    void ignoresLabelsForMissingTriggerTargets(JenkinsRule j) throws Exception {
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        "missing-target",
+                        ResultCondition.SUCCESS,
+                        new NodeLabelBuildParameter("NODE", "unused-label"))));
+
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+
+        assertTrue(triggeredJobs.isEmpty());
+    }
+
+    @Test
+    void ignoresNullPredefinedParameters(JenkinsRule j) throws Exception {
+        FreeStyleProject target = createTarget(j);
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new PredefinedBuildParameters(null))));
+
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+        assertTrue(triggeredJobs.isEmpty());
+    }
+
+    @Test
     void findsTriggersInPostBuildActions(JenkinsRule j) throws Exception {
         FreeStyleProject target = createTarget(j);
         FreeStyleProject source = j.createFreeStyleProject("source");
