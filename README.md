@@ -31,6 +31,7 @@ It also counts jobs that use a label through the
   - [Labels Dashboard](#labels-dashboard)
   - [Linked Jobs for a label](#linked-jobs-for-a-label)
   - [Linked Jobs for an agent](#linked-jobs-for-an-agent)
+  - [Showing enabled jobs only](#showing-enabled-jobs-only)
 - [Configuration](#configuration)
   - [Configuration as Code](#configuration-as-code)
 - [API](#api)
@@ -87,6 +88,16 @@ Every agent has a **Linked Jobs** link in its side panel, with no setup needed. 
 that can run on it, and the jobs that can run only on this agent.
 
 ![Linked Jobs for an agent](docs/images/agent-linked-jobs.png)
+
+### Showing enabled jobs only
+
+The Labels Dashboard and the Linked Jobs pages for labels and agents can hide disabled jobs. Use **Show enabled jobs only**
+on the page to enable the filter, and **Show all jobs** to turn it off. The default view includes disabled jobs.
+The filter applies to the current request; it does not change any job configuration.
+
+You can also open the dashboard with `/labelsdashboard/?enabledOnly=true`. When the filter is on, following a
+label's job count to its Linked Jobs page carries the filter along. Remove the query parameter or set it to
+`false` to return to the unfiltered view.
 
 ## Configuration
 
