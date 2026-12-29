@@ -23,6 +23,7 @@
 package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,8 +32,13 @@ import hudson.model.Label;
 import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
+import java.lang.reflect.Proxy;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
+import jenkins.plugins.linkedjobs.model.LabelAtomData;
+import jenkins.plugins.linkedjobs.model.NodeData;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
@@ -40,9 +46,71 @@ import org.jvnet.hudson.test.MockFolder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
+import org.kohsuke.stapler.StaplerRequest2;
 
 @WithJenkins
 class LabelDashboardActionTest {
+
+    @Test
+    void emptyDashboardDoesNotRefreshTwice(JenkinsRule j) {
+        class EmptyDashboard extends LabelDashboardAction {
+            int refreshes;
+
+            @Override
+            public boolean getRefresh() {
+                refreshes++;
+                return true;
+            }
+
+            @Override
+            public List<LabelAtomData> getLabelsData() {
+                return List.of();
+            }
+
+            @Override
+            public Collection<NodeData> getNodesData() {
+                return List.of();
+            }
+        }
+
+        var dashboard = new EmptyDashboard();
+        dashboard.getApi();
+        assertEquals(1, dashboard.refreshes);
+    }
+
+    @Test
+    void keepsDashboardScansSeparateBetweenRequests(JenkinsRule j) throws Exception {
+        FreeStyleProject first = j.createFreeStyleProject("first");
+        first.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        StaplerRequest2 firstRequest = requestWithAttributes();
+        StaplerRequest2 secondRequest = requestWithAttributes();
+        var firstScan = dashboard.jobData(firstRequest);
+
+        FreeStyleProject second = j.createFreeStyleProject("second");
+        second.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+        var secondScan = dashboard.jobData(secondRequest);
+
+        assertNotSame(firstScan, secondScan);
+        assertSame(firstScan, dashboard.jobData(firstRequest));
+        assertEquals(List.of(first), firstScan.defaults().get(j.jenkins.getLabel("linux")));
+        assertEquals(2, secondScan.defaults().get(j.jenkins.getLabel("linux")).size());
+    }
+
+    private StaplerRequest2 requestWithAttributes() {
+        var attributes = new HashMap<String, Object>();
+        return (StaplerRequest2) Proxy.newProxyInstance(
+                StaplerRequest2.class.getClassLoader(),
+                new Class<?>[] {StaplerRequest2.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getAttribute" -> attributes.get(args[0]);
+                    case "setAttribute" -> {
+                        attributes.put((String) args[0], args[1]);
+                        yield null;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
 
     @Test
     void excludesDisabledJobsFromSingleNodeWarnings(JenkinsRule j) throws Exception {

@@ -168,12 +168,6 @@ public class LabelDashboardAction implements RootAction {
         getRefresh();
         List<LabelAtomData> labels = getLabelsData();
         Collection<NodeData> nodes = getNodesData();
-        if (nodes.size() == 0 || labels.size() == 0) {
-            getRefresh();
-            nodes = getNodesData();
-            labels = getLabelsData();
-        }
-
         return new Api(new Data(labels, nodes));
     }
 
