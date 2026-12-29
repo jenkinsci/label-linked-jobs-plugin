@@ -9,6 +9,10 @@ import hudson.model.Computer;
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.model.Node;
+import hudson.model.ParametersDefinitionProperty;
+import hudson.plugins.parameterizedtrigger.BuildTrigger;
+import hudson.plugins.parameterizedtrigger.BuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.ResultCondition;
 import hudson.slaves.Cloud;
 import hudson.slaves.DumbSlave;
 import hudson.slaves.NodeProvisioner.PlannedNode;
@@ -20,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 class NodesWithoutExecutorsTest {
@@ -73,6 +79,27 @@ class NodesWithoutExecutorsTest {
         j.jenkins.clouds.add(new TestCloud(true));
 
         assertEquals(List.of("on-built-in"), names(dashboard().getOrphanedJobs()));
+    }
+
+    @Test
+    void disabledTriggerSourcesDoNotProduceSingleNodeWarnings() throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "other")));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new NodeLabelBuildParameter("NODE", "shared"))));
+        source.disable();
+
+        assertEquals(0, dashboard().getSingleNodeJobs().get(0).getTriggeredJobsCount());
+
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled-source");
+        enabled.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new NodeLabelBuildParameter("NODE", "shared"))));
+        var triggered = dashboard().getSingleNodeJobs().get(0).getTriggeredJobs();
+        assertEquals(1, triggered.size());
+        assertEquals(List.of(enabled), triggered.get(0).getTriggeringJobs());
     }
 
     @Test
