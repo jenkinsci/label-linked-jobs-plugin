@@ -26,19 +26,200 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import hudson.model.FreeStyleProject;
+import hudson.model.Label;
+import hudson.model.ParametersDefinitionProperty;
 import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import java.util.List;
+import jenkins.plugins.linkedjobs.model.JobsGroup;
+import jenkins.plugins.linkedjobs.model.TriggeredJob;
 import net.sf.json.JSONArray;
 import net.sf.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.MockFolder;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 class LabelDashboardActionTest {
+
+    @Test
+    void excludesDisabledJobsFromSingleNodeWarnings(JenkinsRule j) throws Exception {
+        j.createSlave("sole-agent", "sole-label", null);
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        enabled.setAssignedLabel(Label.get("sole-label"));
+        disabled.setAssignedLabel(Label.get("sole-label"));
+        disabled.disable();
+        disabled.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "sole-label")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        disabled.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "sole-label")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var agent = dashboard.getSingleNodeJobs().stream()
+                .filter(node -> node.getName().equals("sole-agent"))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(List.of(enabled), agent.getJobs());
+        assertEquals(0, agent.getTriggeredJobsCount());
+        assertEquals(List.of(), agent.getJobsWithLabelDefaultValue());
+    }
+
+    @Test
+    void excludesNonmatchingSelfLabelExpressionsFromAgentJobs(JenkinsRule j) throws Exception {
+        j.createSlave("agent-a", "linux", null);
+        FreeStyleProject matching = j.createFreeStyleProject("matching");
+        matching.setAssignedLabel(Label.get("agent-a && linux"));
+        FreeStyleProject excluded = j.createFreeStyleProject("excluded");
+        excluded.setAssignedLabel(Label.get("agent-a && windows"));
+        FreeStyleProject negated = j.createFreeStyleProject("negated");
+        negated.setAssignedLabel(Label.get("!agent-a"));
+
+        FreeStyleProject parameterized = j.createFreeStyleProject("parameterized");
+        parameterized.addProperty(
+                new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "agent-a && windows")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        parameterized.getName(),
+                        null,
+                        List.of(new NodeLabelBuildParameter("NODE", "agent-a && windows")))));
+
+        var agent = new LabelDashboardAction()
+                .getNodesData().stream()
+                        .filter(node -> node.getName().equals("agent-a"))
+                        .findFirst()
+                        .orElseThrow();
+
+        assertEquals(List.of(matching), agent.getJobs());
+        assertEquals(List.of(), agent.getJobsWithLabelDefaultValue());
+        assertEquals(0, agent.getTriggeredJobsCount());
+    }
+
+    @Test
+    void excludesDisabledTargetsFromOrphanWarnings(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "missing")));
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing")))));
+        target.makeDisabled(true);
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        org.junit.jupiter.api.Assertions.assertTrue(
+                dashboard.getOrphanedTriggeredJobs().isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                dashboard.getOrphanedDefaultValueJobs().isEmpty());
+
+        target.makeDisabled(false);
+        dashboard.getRefresh();
+        assertEquals(1, dashboard.getOrphanedTriggeredJobs().size());
+        assertEquals(1, dashboard.getOrphanedDefaultValueJobs().size());
+    }
+
+    @Test
+    void disabledTriggersDoNotProduceOrphanWarnings(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing-label")))));
+        disabled.makeDisabled(true);
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        assertEquals(List.of(), dashboard.getOrphanedTriggeredJobs());
+
+        disabled.makeDisabled(false);
+        assertEquals(
+                List.of(disabled),
+                dashboard.getOrphanedTriggeredJobs().getFirst().getTriggeringJobs());
+    }
+
+    @Test
+    void filtersDisabledJobsFromEachGroupWithoutRemovingEnabledTargets(JenkinsRule j) throws Exception {
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.disable();
+        JobsGroup group = new JobsGroup(Label.get("linux"));
+        group.addJob(enabled);
+        group.addJob(disabled);
+        group.addTriggeredJobs(List.of(new TriggeredJob(enabled, disabled), new TriggeredJob(disabled, enabled)));
+        group.addJobsWithDefaultValue(List.of(enabled, disabled));
+
+        group.removeDisabledJobs();
+
+        assertEquals(List.of(enabled), group.getJobs());
+        assertEquals(1, group.getTriggeredJobsCount());
+        assertSame(enabled, group.getTriggeredJobs().getFirst().getTriggeredJob());
+        assertEquals(List.of(enabled), group.getJobsWithLabelDefaultValue());
+    }
+
+    @Test
+    void removesGroupsContainingOnlyDisabledJobs(JenkinsRule j) throws Exception {
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.disable();
+        JobsGroup group = new JobsGroup(Label.get("linux"));
+        group.addJob(disabled);
+
+        group.removeDisabledJobs();
+
+        org.junit.jupiter.api.Assertions.assertTrue(group.isEmpty());
+    }
+
+    @Test
+    void combinesTriggersForTheSameOrphanedTargetAcrossLabels(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject first = j.createFreeStyleProject("first");
+        FreeStyleProject second = j.createFreeStyleProject("second");
+        first.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing-a")))));
+        second.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "missing-b")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var orphaned = dashboard.getOrphanedTriggeredJobs();
+        assertEquals(1, orphaned.size());
+        assertSame(target, orphaned.getFirst().getTriggeredJob());
+        assertEquals(List.of(first, second), orphaned.getFirst().getTriggeringJobs());
+    }
+
+    @Test
+    void groupsJobsOnceWhenSeveralLabelsMatchTheSameAgent(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux x64", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(
+                new LabelParameterDefinition("OS", "", "linux"), new LabelParameterDefinition("ARCH", "", "x64")));
+        FreeStyleProject first = j.createFreeStyleProject("first");
+        FreeStyleProject second = j.createFreeStyleProject("second");
+        first.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        second.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "x64")))));
+
+        LabelDashboardAction dashboard = new LabelDashboardAction();
+        dashboard.getRefresh();
+        var agent = dashboard.getSingleNodeJobs().stream()
+                .filter(node -> node.getName().equals("agent"))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(List.of(target), agent.getJobsWithLabelDefaultValue());
+        assertEquals(1, agent.getTriggeredJobsCount());
+        assertSame(target, agent.getTriggeredJobs().getFirst().getTriggeredJob());
+        assertEquals(List.of(first, second), agent.getTriggeredJobs().getFirst().getTriggeringJobs());
+    }
 
     @Test
     void resolvesRelativeJobNamesInTheTriggeringFolder(JenkinsRule j) throws Exception {

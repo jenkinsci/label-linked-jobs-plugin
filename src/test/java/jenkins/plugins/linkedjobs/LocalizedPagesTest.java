@@ -112,6 +112,44 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void dashboardCanFilterDisabledJobsWithoutChangingTheDefault(JenkinsRule j) throws Exception {
+        job(j, "enabled", "linux");
+        job(j, "disabled", "linux").disable();
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage all = wc.goTo("labelsdashboard/");
+        HtmlPage enabled = wc.goTo("labelsdashboard/?enabledOnly=true");
+        String row = "//tr[td[@class='label']/a='linux']";
+        DomElement allCount = all.getFirstByXPath(row + "/td[2]");
+        DomElement enabledCount = enabled.getFirstByXPath(row + "/td[2]");
+        assertNotNull(allCount);
+        assertNotNull(enabledCount);
+        assertEquals("2", allCount.asNormalizedText());
+        assertEquals("1", enabledCount.asNormalizedText());
+        assertNotNull(enabled.getFirstByXPath("//a[@href='?enabledOnly=false']"));
+    }
+
+    @Test
+    void dashboardMarksLabelsWithOnlyZeroExecutorAgentsAsUnserved(JenkinsRule j) throws Exception {
+        var disabled = j.createSlave("no-executors", "offline-only", null);
+        disabled.setNumExecutors(0);
+        job(j, "build-offline", "offline-only");
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("labelsdashboard/");
+        DomElement row = page.getFirstByXPath("//tr[td[@class='label']/a='offline-only']");
+        assertNotNull(row);
+        DomElement count = row.getFirstByXPath("./td[5]");
+        assertNotNull(count);
+        assertEquals("0", count.asNormalizedText());
+        assertFalse(row.getByXPath(
+                        ".//*[@tooltip='Label not served by any agent or cloud. You should verify your configuration.']")
+                .isEmpty());
+    }
+
+    @Test
     void labelsDashboardWithNothingToReport(JenkinsRule j) throws Exception {
         j.jenkins.setMode(Node.Mode.EXCLUSIVE);
         String text = pageText(j, "labelsdashboard/");
@@ -131,13 +169,34 @@ public class LocalizedPagesTest {
         JenkinsRule.WebClient wc = j.createWebClient();
         wc.getOptions().setJavaScriptEnabled(false);
         HtmlPage page = wc.goTo("label/linux/linkedjobs");
-
-        for (String job : List.of("build-linux", "target-linux", "param-linux")) {
+        assertFalse(
+                page.getByXPath("//table[contains(@class,'llj-datatable')]//a[text()='build-linux']")
+                        .isEmpty(),
+                "build-linux");
+        for (String job : List.of("target-linux", "param-linux")) {
             assertFalse(
                     page.getByXPath("//div[@class='llj__list']//a[text()='" + job + "']")
                             .isEmpty(),
                     job);
         }
+    }
+
+    @Test
+    void matchingNodeCountExcludesAgentsWithoutExecutors(JenkinsRule j) throws Exception {
+        j.createSlave("ready", "linux", null);
+        var disabled = j.createSlave("no-executors", "linux", null);
+        disabled.setNumExecutors(0);
+        job(j, "build-linux", "linux");
+        activate(j.jenkins.getLabelAtom("linux"));
+        GlobalSettings.get().setDetailedView(false);
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/linux/linkedjobs");
+        DomElement count = page.getFirstByXPath("//tr[td/a='build-linux']/td[4]");
+        assertNotNull(count);
+        assertEquals("1", count.asNormalizedText());
+        assertEquals("1", count.getAttribute("data-order"));
     }
 
     @Test
@@ -174,6 +233,20 @@ public class LocalizedPagesTest {
     }
 
     @Test
+    void cloudProvisionedLabelsDoNotShowNoAgentWarning(JenkinsRule j) throws Exception {
+        j.jenkins.clouds.add(new TestCloud("dynamic-cloud", "cloud-only"));
+        job(j, "cloud-job", "cloud-only");
+        activate(j.jenkins.getLabelAtom("cloud-only"));
+
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo("label/cloud-only/linkedjobs");
+        assertTrue(page.asNormalizedText().contains("dynamic-cloud"));
+        assertTrue(page.getByXPath("//div[contains(@class, 'jenkins-alert-warning')]")
+                .isEmpty());
+    }
+
+    @Test
     void computerLinkedJobsPage(JenkinsRule j) throws Exception {
         populate(j);
         String text = pageText(j, "computer/agent1/linkedjobs");
@@ -197,11 +270,21 @@ public class LocalizedPagesTest {
         String text = pageText(j, "computer/(built-in)/linkedjobs");
         assertContainsAll(
                 text,
-                "This agent has no labels configured, so no jobs can be linked to it",
+                "This agent has no additional labels configured.",
                 "Configure Label",
                 "There are no jobs that are linked to this agent, based on label configuration.",
                 "There are no single-agent jobs that can run only on this agent. Well done with your configuration!");
         assertNoRawKey(text);
+    }
+
+    @Test
+    void agentWithoutAdditionalLabelsCanStillHaveLinkedJobs(JenkinsRule j) throws Exception {
+        j.createSlave("solo-agent", "", null);
+        job(j, "build-on-solo", "solo-agent");
+
+        String text = pageText(j, "computer/solo-agent/linkedjobs");
+        assertContainsAll(text, "This agent has no additional labels configured.", "build-on-solo");
+        assertFalse(text.contains("no jobs can be linked to it"));
     }
 
     @Test
@@ -241,6 +324,42 @@ public class LocalizedPagesTest {
                     !user.equals("reader"),
                     !agent.querySelectorAll("a[href='../configure']").isEmpty());
         }
+    }
+
+    @Test
+    void jobsAreListedInTables(JenkinsRule j) throws Exception {
+        populate(j);
+        GlobalSettings settings = GlobalSettings.get();
+        settings.setDetailedView(false);
+        settings.setDashboardOrphanedJobsDetailedView(false);
+
+        String[] headers = {"Job Name", "Status", "Label Expression", "Matching Nodes", "Last Build"};
+
+        String dashboard = tablesXml(j, "labelsdashboard/");
+        assertContainsAll(dashboard, headers);
+        assertContainsAll(dashboard, "build-nowhere", "build-unlabelled", "build-linux");
+
+        String label = tablesXml(j, "label/linux/linkedjobs");
+        assertContainsAll(label, headers);
+        assertContainsAll(label, "build-linux", "build-linux-jdk");
+
+        String computer = tablesXml(j, "computer/agent1/linkedjobs");
+        assertContainsAll(computer, headers);
+        assertContainsAll(computer, "build-linux", "build-linux-jdk");
+    }
+
+    /** The markup of every job table of a page, read without running scripts so DataTables leaves it as is. */
+    private static String tablesXml(JenkinsRule j, String url) throws Exception {
+        JenkinsRule.WebClient wc = j.createWebClient();
+        wc.getOptions().setJavaScriptEnabled(false);
+        HtmlPage page = wc.goTo(url);
+        StringBuilder sb = new StringBuilder();
+        for (DomElement table : page.getElementsByTagName("table")) {
+            if (table.getAttribute("class").contains("llj-datatable")) {
+                sb.append(table.asXml()).append('\n');
+            }
+        }
+        return sb.toString();
     }
 
     @Test

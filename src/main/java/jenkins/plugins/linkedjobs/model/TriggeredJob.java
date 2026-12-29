@@ -2,6 +2,7 @@ package jenkins.plugins.linkedjobs.model;
 
 import hudson.model.AbstractProject;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.kohsuke.stapler.export.Exported;
 import org.kohsuke.stapler.export.ExportedBean;
@@ -22,7 +23,9 @@ public class TriggeredJob {
     }
 
     public void addTriggeringJob(AbstractProject<?, ?> triggeringJob) {
-        triggeringJobs.add(triggeringJob);
+        if (!triggeringJobs.contains(triggeringJob)) {
+            triggeringJobs.add(triggeringJob);
+        }
     }
 
     @Exported
@@ -32,6 +35,7 @@ public class TriggeredJob {
 
     @Exported
     public List<AbstractProject<?, ?>> getTriggeringJobs() {
+        triggeringJobs.sort(Comparator.comparing(AbstractProject::getFullDisplayName));
         return triggeringJobs;
     }
 }
