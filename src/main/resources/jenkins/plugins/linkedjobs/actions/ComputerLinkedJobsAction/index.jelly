@@ -34,6 +34,12 @@ THE SOFTWARE.
     <st:adjunct includes="jenkins.plugins.linkedjobs.actions.styles" />
 
     <l:main-panel>
+      <p>
+        <j:choose>
+          <j:when test="${it.enabledOnly}"><a href="?enabledOnly=false">${%ShowAllJobs}</a></j:when>
+          <j:otherwise><a href="?enabledOnly=true">${%ShowEnabledJobs}</a></j:otherwise>
+        </j:choose>
+      </p>
       <h2>${%LabelsOfAgent(it.owner.displayName)}</h2>
       <div class="llj-dashboard">
         <div>

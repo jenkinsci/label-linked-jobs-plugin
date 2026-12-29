@@ -38,6 +38,7 @@ import java.util.HashMap;
 import java.util.List;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobDisplayFilter;
 import jenkins.plugins.linkedjobs.helpers.NodesHelper;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.settings.GlobalSettings;
@@ -78,6 +79,10 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
         return computer;
     }
 
+    public boolean getEnabledOnly() {
+        return JobDisplayFilter.enabledOnly();
+    }
+
     public boolean getShowSingleNodeJobs() {
         return GlobalSettings.get().getShowSingleNodeJobs();
     }
@@ -115,7 +120,9 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
         }
         List<AbstractProject<?, ?>> jobs = new ArrayList<>();
         for (AbstractProject<?, ?> job : Jenkins.get().getAllItems(AbstractProject.class)) {
-            if (job instanceof TopLevelItem && job.getAssignedLabel() == null) {
+            if (job instanceof TopLevelItem
+                    && job.getAssignedLabel() == null
+                    && (!getEnabledOnly() || !job.isDisabled())) {
                 jobs.add(job);
             }
         }
@@ -139,7 +146,12 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
     // this function finds all jobs that could run on this node,
     // based on labels configuration, and groups them by label
     public List<JobsGroup> getLinkedJobs() {
-        return buildJobsGroups();
+        List<JobsGroup> groups = buildJobsGroups();
+        if (getEnabledOnly()) {
+            groups.forEach(JobsGroup::removeDisabledJobs);
+            groups.removeIf(JobsGroup::isEmpty);
+        }
+        return groups;
     }
 
     protected List<JobsGroup> buildResult(HashMap<Label, JobsGroup> tmpResult) {
