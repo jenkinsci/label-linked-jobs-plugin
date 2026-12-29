@@ -165,6 +165,20 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void ignoresBlankDefaultNodeNames(JenkinsRule j) throws Exception {
+        FreeStyleProject job = j.createFreeStyleProject("example-job");
+        List<String> agents = List.of(" ", "", "agent one");
+        job.addProperty(new ParametersDefinitionProperty(new NodeParameterDefinition(
+                "NODE", "", agents, agents, "multiSelectionDisallowed", new AllNodeEligibility())));
+
+        HashMap<Label, List<AbstractProject<?, ?>>> jobsByDefaultLabel = new HashMap<>();
+        TriggeredJobsHelper.populateJobsWithLabelDefaultValue(jobsByDefaultLabel);
+
+        assertEquals(1, jobsByDefaultLabel.size());
+        assertEquals(List.of(job), jobsByDefaultLabel.get(j.jenkins.getLabelAtom("agent one")));
+    }
+
+    @Test
     void ignoresLabelsForMissingTriggerTargets(JenkinsRule j) throws Exception {
         FreeStyleProject source = j.createFreeStyleProject("source");
         source.getPublishersList()

@@ -61,7 +61,7 @@ public class TriggeredJobsHelper {
                         List<String> agents = ((NodeParameterDefinition) pdef).getDefaultSlaves();
                         if (agents != null) {
                             for (String agent : agents) {
-                                if (agent.isEmpty() || Constants.ALL_NODES.equals(agent)) {
+                                if (agent == null || agent.isBlank() || Constants.ALL_NODES.equals(agent)) {
                                     continue;
                                 }
                                 Label label = Jenkins.get().getLabelAtom(agent);
