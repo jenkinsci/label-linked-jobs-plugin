@@ -125,6 +125,17 @@ public abstract class AbstractJobsGroup {
         return jobsWithLabelDefaultValue;
     }
 
+    /** Remove disabled targets from each kind of job shown in this group. */
+    public void removeDisabledJobs() {
+        jobs.removeIf(AbstractProject::isDisabled);
+        triggeredJobs.removeIf(job -> job.getTriggeredJob().isDisabled());
+        jobsWithLabelDefaultValue.removeIf(AbstractProject::isDisabled);
+    }
+
+    public boolean isEmpty() {
+        return jobs.isEmpty() && triggeredJobs.isEmpty() && jobsWithLabelDefaultValue.isEmpty();
+    }
+
     @Exported
     public boolean getHasMoreThanOneJob() {
         Set<AbstractProject<?, ?>> distinctJobs = new HashSet<>(jobs);

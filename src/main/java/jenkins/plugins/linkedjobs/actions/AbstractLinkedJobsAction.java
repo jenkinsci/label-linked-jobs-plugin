@@ -58,6 +58,11 @@ public abstract class AbstractLinkedJobsAction implements Action {
         return GlobalSettings.get().getDetailedView();
     }
 
+    /** Used by the shared jobs table to display the number of eligible agents. */
+    public int getMatchingNodeCount(AbstractProject<?, ?> job) {
+        return jenkins.plugins.linkedjobs.helpers.NodesHelper.getMatchingNodeCount(job);
+    }
+
     protected List<JobsGroup> buildJobsGroups() {
         HashMap<Label, JobsGroup> tmpResult = new HashMap<Label, JobsGroup>();
 
