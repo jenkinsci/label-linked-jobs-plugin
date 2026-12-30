@@ -43,7 +43,6 @@ THE SOFTWARE.
               <j:otherwise><a href="?enabledOnly=true">${%ShowEnabledJobs}</a></j:otherwise>
             </j:choose>
           </p>
-          <j:set var="unused" value="${it.refresh}" />
           <j:set var="hasClouds" value="${it.hasAtLeastOneCloud}" />
           <j:set var="labels" value="${it.labelsData}" />
           <t:setIconSize/>

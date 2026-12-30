@@ -104,12 +104,7 @@ class NodesWithoutExecutorsTest {
 
     @Test
     void cloudProvisioningPreventsSingleNodeClassification() {
-        j.jenkins.clouds.add(new TestCloud(false) {
-            @Override
-            public boolean canProvision(CloudState state) {
-                return Label.get("shared").equals(state.getLabel());
-            }
-        });
+        j.jenkins.clouds.add(new SharedLabelCloud());
 
         assertTrue(dashboard().getSingleNodeJobs().isEmpty());
         assertFalse(new JobsGroup(Label.get("shared")).isSingleNode());
@@ -184,6 +179,17 @@ class NodesWithoutExecutorsTest {
 
     private static List<String> names(List<AbstractProject<?, ?>> jobs) {
         return jobs.stream().map(AbstractProject::getName).toList();
+    }
+
+    public static class SharedLabelCloud extends TestCloud {
+        SharedLabelCloud() {
+            super(false);
+        }
+
+        @Override
+        public boolean canProvision(CloudState state) {
+            return Label.get("shared").equals(state.getLabel());
+        }
     }
 
     /** Accepts no label at all, and jobs without a label only if told so. */
