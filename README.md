@@ -153,6 +153,8 @@ The response format is selected by the URL suffix: `json` or `xml`.
 GET http://localhost:8080/labelsdashboard/api/json
 ```
 
+To omit disabled jobs from the response, add `?enabledOnly=true` to the endpoint URL.
+
 ### Example request
 
 Run this command against a Jenkins instance where the Label Linked Jobs plugin is installed:

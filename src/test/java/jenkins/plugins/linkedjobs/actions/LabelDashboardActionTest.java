@@ -374,4 +374,40 @@ class LabelDashboardActionTest {
         assertEquals(1, label.getInt("jobsCount"));
         assertEquals(1, label.getInt("triggeredJobsCount"));
     }
+
+    @Test
+    void apiEnabledOnlyFiltersDisabledTargetsAcrossJobCategories(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        enabled.setAssignedLabel(Label.get("linux"));
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.setAssignedLabel(Label.get("linux"));
+        disabled.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+        disabled.disable();
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        disabled.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+
+        var all = findApiLabel(j, "labelsdashboard/api/json", "linux");
+        assertEquals(2, all.getInt("jobsCount"));
+        assertEquals(1, all.getInt("triggeredJobsCount"));
+        assertEquals(1, all.getInt("jobsWithLabelDefaultValueCount"));
+
+        var filtered = findApiLabel(j, "labelsdashboard/api/json?enabledOnly=true", "linux");
+        assertEquals(1, filtered.getInt("jobsCount"));
+        assertEquals(0, filtered.getInt("triggeredJobsCount"));
+        assertEquals(0, filtered.getInt("jobsWithLabelDefaultValueCount"));
+    }
+
+    private static net.sf.json.JSONObject findApiLabel(JenkinsRule j, String path, String name) throws Exception {
+        var labels = j.getJSON(path).getJSONObject().getJSONArray("labels");
+        for (int i = 0; i < labels.size(); i++) {
+            var label = labels.getJSONObject(i);
+            if (name.equals(label.getString("label"))) {
+                return label;
+            }
+        }
+        throw new AssertionError("Label missing from API response: " + name);
+    }
 }
