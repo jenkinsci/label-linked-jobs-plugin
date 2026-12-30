@@ -501,6 +501,7 @@ public class LabelDashboardAction implements RootAction {
         result.addAll(tmpResult.values());
         if (getEnabledOnly()) {
             result.forEach(NodeData::removeDisabledJobs);
+            result.forEach(NodeData::removeDisabledTriggerSources);
             result.removeIf(NodeData::isEmpty);
         }
         // sort list by node names
@@ -571,6 +572,7 @@ public class LabelDashboardAction implements RootAction {
         result.addAll(tmpResult.values());
         if (getEnabledOnly()) {
             result.forEach(NodeData::removeDisabledJobs);
+            result.forEach(NodeData::removeDisabledTriggerSources);
         }
         // sort nodes alphabetically by display name
         Collections.sort(result);
