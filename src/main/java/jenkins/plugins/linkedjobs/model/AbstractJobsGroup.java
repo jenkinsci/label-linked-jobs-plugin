@@ -132,6 +132,12 @@ public abstract class AbstractJobsGroup {
         jobsWithLabelDefaultValue.removeIf(AbstractProject::isDisabled);
     }
 
+    /** Remove disabled trigger sources and targets without any enabled sources. */
+    public void removeDisabledTriggerSources() {
+        triggeredJobs.forEach(TriggeredJob::removeDisabledTriggeringJobs);
+        triggeredJobs.removeIf(job -> !job.hasTriggeringJobs());
+    }
+
     public boolean isEmpty() {
         return jobs.isEmpty() && triggeredJobs.isEmpty() && jobsWithLabelDefaultValue.isEmpty();
     }
