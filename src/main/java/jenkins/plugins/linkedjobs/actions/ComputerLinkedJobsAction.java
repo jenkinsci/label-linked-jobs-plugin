@@ -149,6 +149,7 @@ public class ComputerLinkedJobsAction extends AbstractLinkedJobsAction {
         List<JobsGroup> groups = buildJobsGroups();
         if (getEnabledOnly()) {
             groups.forEach(JobsGroup::removeDisabledJobs);
+            groups.forEach(JobsGroup::removeDisabledTriggerSources);
             groups.removeIf(JobsGroup::isEmpty);
         }
         return groups;

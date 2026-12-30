@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import hudson.ExtensionList;
+import hudson.model.AbstractProject;
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.model.ParametersDefinitionProperty;
@@ -36,6 +38,7 @@ import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
 import jenkins.plugins.linkedjobs.model.NodeData;
@@ -52,6 +55,75 @@ import org.kohsuke.stapler.StaplerRequest2;
 
 @WithJenkins
 class LabelDashboardActionTest {
+    @Test
+    void refreshBeforeReadingLabelsOutsideHttpRequest(JenkinsRule j) throws Exception {
+        var action = ExtensionList.lookupSingleton(LabelDashboardAction.class);
+        var job = j.createFreeStyleProject("build");
+        job.setAssignedLabel(j.jenkins.getLabel("linux"));
+        assertTrue(action.getRefresh());
+        assertEquals("linux", action.getLabelsData().get(0).getLabel());
+
+        job.setAssignedLabel(j.jenkins.getLabel("windows"));
+        assertTrue(action.getRefresh());
+        assertEquals("windows", action.getLabelsData().get(0).getLabel());
+    }
+
+    @Test
+    void dashboardOutput(JenkinsRule j) throws Exception {
+        var scans = new AtomicInteger();
+        j.jenkins.getActions().add(new LabelDashboardAction() {
+            @Override
+            public String getUrlName() {
+                return "counted-dashboard";
+            }
+
+            @Override
+            List<AbstractProject> collectJobs() {
+                scans.incrementAndGet();
+                return super.collectJobs();
+            }
+        });
+        try (var client = j.createWebClient()) {
+            String empty = client.goTo("counted-dashboard/api/json", "application/json")
+                    .getWebResponse()
+                    .getContentAsString();
+            assertEquals(1, scans.getAndSet(0));
+            var emptyData = JSONObject.fromObject(empty);
+            assertTrue(emptyData.getJSONArray("labels").isEmpty());
+            var emptyNodes = emptyData.getJSONArray("nodes");
+            assertEquals(1, emptyNodes.size());
+            assertEquals("label/built-in/", emptyNodes.getJSONObject(0).getString("labelURL"));
+            assertTrue(emptyNodes.getJSONObject(0).getJSONArray("jobs").isEmpty());
+
+            j.createFreeStyleProject("missing-agent").setAssignedLabel(j.jenkins.getLabel("unavailable"));
+            j.createFreeStyleProject("no-label");
+            String page = client.goTo("counted-dashboard/").asNormalizedText();
+            assertEquals(1, scans.getAndSet(0));
+            assertTrue(page.contains("unavailable"));
+            assertTrue(page.contains("missing-agent"));
+            assertTrue(page.contains("no-label"));
+
+            String api = client.goTo("counted-dashboard/api/json", "application/json")
+                    .getWebResponse()
+                    .getContentAsString();
+            assertEquals(1, scans.get());
+            var data = JSONObject.fromObject(api);
+            var labels = data.getJSONArray("labels");
+            assertEquals(1, labels.size());
+            var label = labels.getJSONObject(0);
+            assertEquals("unavailable", label.getString("label"));
+            assertEquals(0, label.getInt("nodesCount"));
+            assertEquals(
+                    "missing-agent", label.getJSONArray("jobs").getJSONObject(0).getString("name"));
+
+            var nodes = data.getJSONArray("nodes");
+            assertEquals(1, nodes.size());
+            var controller = nodes.getJSONObject(0);
+            assertEquals("label/built-in/", controller.getString("labelURL"));
+            assertEquals(
+                    "no-label", controller.getJSONArray("jobs").getJSONObject(0).getString("name"));
+        }
+    }
 
     @Test
     void emptyDashboardDoesNotRefreshTwice(JenkinsRule j) {
@@ -95,8 +167,8 @@ class LabelDashboardActionTest {
 
         assertNotSame(firstScan, secondScan);
         assertSame(firstScan, dashboard.jobData(firstRequest));
-        assertEquals(List.of(first), firstScan.defaults().get(j.jenkins.getLabel("linux")));
-        assertEquals(2, secondScan.defaults().get(j.jenkins.getLabel("linux")).size());
+        assertEquals(List.of(first), firstScan.defaults.get(j.jenkins.getLabel("linux")));
+        assertEquals(2, secondScan.defaults.get(j.jenkins.getLabel("linux")).size());
     }
 
     private StaplerRequest2 requestWithAttributes() {
@@ -385,7 +457,7 @@ class LabelDashboardActionTest {
                 .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
                         target.getFullName(), null, List.of(new NodeLabelBuildParameter("LABEL", "foo")))));
 
-        JSONObject label = findLabel(j.getJSON("labelsdashboard/api/json").getJSONObject(), "foo");
+        JSONObject label = findApiLabel(j, "labelsdashboard/api/json", "foo");
 
         assertEquals(1, label.getInt("triggeredJobsCount"));
         JSONObject triggered = label.getJSONArray("triggeredJobs").getJSONObject(0);
@@ -395,12 +467,39 @@ class LabelDashboardActionTest {
         assertEquals("trigger", triggeringJobs.getJSONObject(0).getString("name"));
     }
 
-    private static JSONObject findLabel(JSONObject data, String name) {
-        for (Object label : data.getJSONArray("labels")) {
-            if (name.equals(((JSONObject) label).getString("label"))) {
-                return (JSONObject) label;
+    @Test
+    void apiEnabledOnlyFiltersDisabledTargetsAcrossJobCategories(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        enabled.setAssignedLabel(Label.get("linux"));
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.setAssignedLabel(Label.get("linux"));
+        disabled.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "linux")));
+        disabled.disable();
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        disabled.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+
+        var all = findApiLabel(j, "labelsdashboard/api/json", "linux");
+        assertEquals(2, all.getInt("jobsCount"));
+        assertEquals(1, all.getInt("triggeredJobsCount"));
+        assertEquals(1, all.getInt("jobsWithLabelDefaultValueCount"));
+
+        var filtered = findApiLabel(j, "labelsdashboard/api/json?enabledOnly=true", "linux");
+        assertEquals(1, filtered.getInt("jobsCount"));
+        assertEquals(0, filtered.getInt("triggeredJobsCount"));
+        assertEquals(0, filtered.getInt("jobsWithLabelDefaultValueCount"));
+    }
+
+    private static net.sf.json.JSONObject findApiLabel(JenkinsRule j, String path, String name) throws Exception {
+        var labels = j.getJSON(path).getJSONObject().getJSONArray("labels");
+        for (int i = 0; i < labels.size(); i++) {
+            var label = labels.getJSONObject(i);
+            if (name.equals(label.getString("label"))) {
+                return label;
             }
         }
-        throw new AssertionError("Label " + name + " not found in " + data);
+        throw new AssertionError("Label missing from API response: " + name);
     }
 }

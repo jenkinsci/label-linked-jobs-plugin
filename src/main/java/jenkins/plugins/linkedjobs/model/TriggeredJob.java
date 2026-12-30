@@ -28,6 +28,14 @@ public class TriggeredJob {
         }
     }
 
+    void removeDisabledTriggeringJobs() {
+        triggeringJobs.removeIf(AbstractProject::isDisabled);
+    }
+
+    boolean hasTriggeringJobs() {
+        return !triggeringJobs.isEmpty();
+    }
+
     @Exported
     public AbstractProject<?, ?> getTriggeredJob() {
         return triggeredJob;
