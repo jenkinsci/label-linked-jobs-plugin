@@ -473,6 +473,54 @@ class LabelDashboardActionTest {
         assertEquals(0, filtered.getInt("jobsWithLabelDefaultValueCount"));
     }
 
+    @Test
+    void apiEnabledOnlyOmitsEnabledTargetsWithOnlyDisabledTriggerSources(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.setAssignedLabel(Label.get("linux"));
+        FreeStyleProject disabledTrigger = j.createFreeStyleProject("disabled-trigger");
+        disabledTrigger
+                .getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        disabledTrigger.disable();
+
+        var all = findApiLabel(j, "labelsdashboard/api/json", "linux");
+        assertEquals(1, all.getInt("triggeredJobsCount"));
+
+        var enabledOnly = findApiLabel(j, "labelsdashboard/api/json?enabledOnly=true", "linux");
+        assertEquals(0, enabledOnly.getInt("triggeredJobsCount"));
+    }
+
+    @Test
+    void apiEnabledOnlyOmitsDisabledTriggerSourcesFromAgentRows(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject disabledTrigger = j.createFreeStyleProject("disabled-trigger");
+        disabledTrigger
+                .getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "agent")))));
+        disabledTrigger.disable();
+
+        assertEquals(1, findApiNode(j, "labelsdashboard/api/json", "agent").getInt("triggeredJobsCount"));
+        assertEquals(
+                0,
+                findApiNode(j, "labelsdashboard/api/json?enabledOnly=true", "agent")
+                        .getInt("triggeredJobsCount"));
+    }
+
+    private static net.sf.json.JSONObject findApiNode(JenkinsRule j, String path, String name) throws Exception {
+        var nodes = j.getJSON(path).getJSONObject().getJSONArray("nodes");
+        for (int i = 0; i < nodes.size(); i++) {
+            var node = nodes.getJSONObject(i);
+            if (name.equals(node.getString("name"))) {
+                return node;
+            }
+        }
+        throw new AssertionError("Node missing from API response: " + name);
+    }
+
     private static net.sf.json.JSONObject findApiLabel(JenkinsRule j, String path, String name) throws Exception {
         var labels = j.getJSON(path).getJSONObject().getJSONArray("labels");
         for (int i = 0; i < labels.size(); i++) {
