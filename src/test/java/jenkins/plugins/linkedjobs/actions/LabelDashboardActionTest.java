@@ -43,6 +43,7 @@ import jenkins.plugins.linkedjobs.model.JobsGroup;
 import jenkins.plugins.linkedjobs.model.LabelAtomData;
 import jenkins.plugins.linkedjobs.model.NodeData;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
+import net.sf.json.JSONArray;
 import net.sf.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
@@ -446,6 +447,24 @@ class LabelDashboardActionTest {
         assertEquals("linux", label.getString("label"));
         assertEquals(1, label.getInt("jobsCount"));
         assertEquals(1, label.getInt("triggeredJobsCount"));
+    }
+
+    @Test
+    void apiListsTriggeredJobAndItsTriggeringJobs(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        FreeStyleProject trigger = j.createFreeStyleProject("trigger");
+        trigger.getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getFullName(), null, List.of(new NodeLabelBuildParameter("LABEL", "foo")))));
+
+        JSONObject label = findApiLabel(j, "labelsdashboard/api/json", "foo");
+
+        assertEquals(1, label.getInt("triggeredJobsCount"));
+        JSONObject triggered = label.getJSONArray("triggeredJobs").getJSONObject(0);
+        assertEquals("target", triggered.getJSONObject("triggeredJob").getString("name"));
+        JSONArray triggeringJobs = triggered.getJSONArray("triggeringJobs");
+        assertEquals(1, triggeringJobs.size());
+        assertEquals("trigger", triggeringJobs.getJSONObject(0).getString("name"));
     }
 
     @Test
