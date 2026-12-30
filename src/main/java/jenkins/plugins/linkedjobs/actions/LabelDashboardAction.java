@@ -254,7 +254,7 @@ public class LabelDashboardAction implements RootAction {
         }
 
         // list all available labels defined by all clouds' templates.
-        listCloudTemplateLabels(tmpResult);
+        listCloudTemplateLabels(nodesSelfLabels, tmpResult);
 
         ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>();
         result.addAll(tmpResult.values());
@@ -569,12 +569,12 @@ public class LabelDashboardAction implements RootAction {
         }
     }
 
-    private void listCloudTemplateLabels(HashMap<LabelAtom, LabelAtomData> result) {
+    private void listCloudTemplateLabels(Set<LabelAtom> nodesSelfLabels, HashMap<LabelAtom, LabelAtomData> result) {
         // Listing all available labels so that later the cloud template related lables can be picked from them
         for (Label label : Jenkins.get().getLabels()) {
             if (label.getClouds().size() > 0) {
                 for (LabelAtom labelAtom : label.listAtoms()) {
-                    if (!result.containsKey(labelAtom)) {
+                    if (!nodesSelfLabels.contains(labelAtom) && !result.containsKey(labelAtom)) {
                         result.put(labelAtom, new LabelAtomData(labelAtom));
                     }
                 }
