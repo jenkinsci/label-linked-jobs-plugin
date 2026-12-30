@@ -473,6 +473,25 @@ class LabelDashboardActionTest {
         assertEquals(0, filtered.getInt("jobsWithLabelDefaultValueCount"));
     }
 
+    @Test
+    void apiEnabledOnlyOmitsEnabledTargetsWithOnlyDisabledTriggerSources(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "linux", null);
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.setAssignedLabel(Label.get("linux"));
+        FreeStyleProject disabledTrigger = j.createFreeStyleProject("disabled-trigger");
+        disabledTrigger
+                .getBuildersList()
+                .add(new TriggerBuilder(new BlockableBuildTriggerConfig(
+                        target.getName(), null, List.of(new NodeLabelBuildParameter("NODE", "linux")))));
+        disabledTrigger.disable();
+
+        var all = findApiLabel(j, "labelsdashboard/api/json", "linux");
+        assertEquals(1, all.getInt("triggeredJobsCount"));
+
+        var enabledOnly = findApiLabel(j, "labelsdashboard/api/json?enabledOnly=true", "linux");
+        assertEquals(0, enabledOnly.getInt("triggeredJobsCount"));
+    }
+
     private static net.sf.json.JSONObject findApiLabel(JenkinsRule j, String path, String name) throws Exception {
         var labels = j.getJSON(path).getJSONObject().getJSONArray("labels");
         for (int i = 0; i < labels.size(); i++) {

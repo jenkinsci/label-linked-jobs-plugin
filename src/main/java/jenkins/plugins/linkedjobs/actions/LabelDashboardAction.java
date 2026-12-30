@@ -285,6 +285,7 @@ public class LabelDashboardAction implements RootAction {
         result.addAll(tmpResult.values());
         if (getEnabledOnly()) {
             result.forEach(LabelAtomData::removeDisabledJobs);
+            result.forEach(LabelAtomData::removeDisabledTriggerSources);
         }
         // sort labels alphabetically by name
         Collections.sort(result);
