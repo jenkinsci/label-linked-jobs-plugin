@@ -24,8 +24,9 @@ class DashboardOrderTest {
         a.setAssignedLabel(missing);
 
         try (var client = j.createWebClient()) {
+            client.getOptions().setJavaScriptEnabled(false);
             HtmlPage page = client.goTo("labelsdashboard/");
-            var links = page.<HtmlAnchor>getByXPath("//div[@class='llj__list']//a[contains(@href, '/job/')]");
+            var links = page.<HtmlAnchor>getByXPath("//table[@id='llj-orphaned-jobs']//a[contains(@href, '/job/')]");
             assertEquals(
                     List.of(a.getAbsoluteUrl(), b.getAbsoluteUrl()),
                     links.stream().map(HtmlAnchor::getHrefAttribute).toList());

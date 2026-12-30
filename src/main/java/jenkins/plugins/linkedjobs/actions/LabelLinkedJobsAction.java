@@ -33,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.Messages;
+import jenkins.plugins.linkedjobs.helpers.JobDisplayFilter;
 import jenkins.plugins.linkedjobs.model.JobsGroup;
 
 /**
@@ -91,8 +92,18 @@ public class LabelLinkedJobsAction extends AbstractLinkedJobsAction {
      *
      * @return a list of jobs grouped by assigned label
      */
+    public boolean getEnabledOnly() {
+        return JobDisplayFilter.enabledOnly();
+    }
+
     public List<JobsGroup> getJobsGroups() {
-        return buildJobsGroups();
+        List<JobsGroup> groups = buildJobsGroups();
+        if (getEnabledOnly()) {
+            groups.forEach(JobsGroup::removeDisabledJobs);
+            groups.forEach(JobsGroup::removeDisabledTriggerSources);
+            groups.removeIf(JobsGroup::isEmpty);
+        }
+        return groups;
     }
 
     protected List<JobsGroup> buildResult(HashMap<Label, JobsGroup> tmpResult) {

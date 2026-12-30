@@ -19,7 +19,17 @@ public class TriggeredJob {
     }
 
     public void addTriggeringJob(AbstractProject<?, ?> triggeringJob) {
-        triggeringJobs.add(triggeringJob);
+        if (!triggeringJobs.contains(triggeringJob)) {
+            triggeringJobs.add(triggeringJob);
+        }
+    }
+
+    void removeDisabledTriggeringJobs() {
+        triggeringJobs.removeIf(AbstractProject::isDisabled);
+    }
+
+    boolean hasTriggeringJobs() {
+        return !triggeringJobs.isEmpty();
     }
 
     public AbstractProject<?, ?> getTriggeredJob() {

@@ -9,6 +9,10 @@ import hudson.model.Computer;
 import hudson.model.FreeStyleProject;
 import hudson.model.Label;
 import hudson.model.Node;
+import hudson.model.ParametersDefinitionProperty;
+import hudson.plugins.parameterizedtrigger.BuildTrigger;
+import hudson.plugins.parameterizedtrigger.BuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.ResultCondition;
 import hudson.slaves.Cloud;
 import hudson.slaves.DumbSlave;
 import hudson.slaves.NodeProvisioner.PlannedNode;
@@ -20,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
+import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
+import org.jvnet.jenkins.plugins.nodelabelparameter.parameterizedtrigger.NodeLabelBuildParameter;
 
 @WithJenkins
 class NodesWithoutExecutorsTest {
@@ -41,6 +47,23 @@ class NodesWithoutExecutorsTest {
     }
 
     @Test
+    void disabledJobsDoNotProduceOrphanWarnings() throws Exception {
+        FreeStyleProject disabled = j.createFreeStyleProject("disabled");
+        disabled.setAssignedLabel(Label.get("missing"));
+        disabled.disable();
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled");
+        enabled.setAssignedLabel(Label.get("missing"));
+
+        assertEquals(
+                List.of("enabled", "label-less", "on-built-in"),
+                names(dashboard().getOrphanedJobs()));
+        disabled.enable();
+        assertEquals(
+                List.of("disabled", "enabled", "label-less", "on-built-in"),
+                names(dashboard().getOrphanedJobs()));
+    }
+
+    @Test
     void dashboardIgnoresNodesWithoutExecutors() {
         LabelDashboardAction dashboard = dashboard();
 
@@ -59,6 +82,35 @@ class NodesWithoutExecutorsTest {
     }
 
     @Test
+    void disabledTriggerSourcesDoNotProduceSingleNodeWarnings() throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("NODE", "", "other")));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new NodeLabelBuildParameter("NODE", "shared"))));
+        source.disable();
+
+        assertEquals(0, dashboard().getSingleNodeJobs().get(0).getTriggeredJobsCount());
+
+        FreeStyleProject enabled = j.createFreeStyleProject("enabled-source");
+        enabled.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new NodeLabelBuildParameter("NODE", "shared"))));
+        var triggered = dashboard().getSingleNodeJobs().get(0).getTriggeredJobs();
+        assertEquals(1, triggered.size());
+        assertEquals(List.of(enabled), triggered.get(0).getTriggeringJobs());
+    }
+
+    @Test
+    void cloudProvisioningPreventsSingleNodeClassification() {
+        j.jenkins.clouds.add(new SharedLabelCloud());
+
+        assertTrue(dashboard().getSingleNodeJobs().isEmpty());
+        assertFalse(new JobsGroup(Label.get("shared")).isSingleNode());
+    }
+
+    @Test
     void labelLessJobIsOrphanedWhenCloudRejectsIt() {
         j.jenkins.clouds.add(new TestCloud(false));
 
@@ -70,6 +122,24 @@ class NodesWithoutExecutorsTest {
         agent.setMode(Node.Mode.NORMAL);
 
         assertEquals(List.of("on-built-in"), names(dashboard().getOrphanedJobs()));
+    }
+
+    @Test
+    void labelLessJobIsSingleNodeWhenOnlyOneNormalAgentCanRunIt() {
+        agent.setMode(Node.Mode.NORMAL);
+        var groups = dashboard().getSingleNodeJobs();
+        assertEquals(1, groups.size());
+        assertEquals("agent", groups.get(0).getName());
+        assertEquals(List.of("label-less", "on-shared"), names(groups.get(0).getJobs()));
+    }
+
+    @Test
+    void cloudProvisioningPreventsLabelLessSingleNodeClassification() {
+        agent.setMode(Node.Mode.NORMAL);
+        j.jenkins.clouds.add(new TestCloud(true));
+        var groups = dashboard().getSingleNodeJobs();
+        assertEquals(1, groups.size());
+        assertEquals(List.of("on-shared"), names(groups.get(0).getJobs()));
     }
 
     @Test
@@ -109,6 +179,17 @@ class NodesWithoutExecutorsTest {
 
     private static List<String> names(List<AbstractProject<?, ?>> jobs) {
         return jobs.stream().map(AbstractProject::getName).toList();
+    }
+
+    public static class SharedLabelCloud extends TestCloud {
+        SharedLabelCloud() {
+            super(false);
+        }
+
+        @Override
+        public boolean canProvision(CloudState state) {
+            return Label.get("shared").equals(state.getLabel());
+        }
     }
 
     /** Accepts no label at all, and jobs without a label only if told so. */

@@ -1,5 +1,7 @@
 package jenkins.plugins.linkedjobs.helpers;
 
+import hudson.matrix.MatrixConfiguration;
+import hudson.matrix.MatrixProject;
 import hudson.model.AbstractProject;
 import hudson.model.JobProperty;
 import hudson.model.Label;
@@ -8,11 +10,14 @@ import hudson.model.ParametersDefinitionProperty;
 import hudson.model.Project;
 import hudson.plugins.parameterizedtrigger.AbstractBuildParameterFactory;
 import hudson.plugins.parameterizedtrigger.AbstractBuildParameters;
-import hudson.plugins.parameterizedtrigger.BlockableBuildTriggerConfig;
+import hudson.plugins.parameterizedtrigger.BuildTrigger;
+import hudson.plugins.parameterizedtrigger.BuildTriggerConfig;
 import hudson.plugins.parameterizedtrigger.PredefinedBuildParameters;
 import hudson.plugins.parameterizedtrigger.TriggerBuilder;
 import hudson.tasks.Builder;
+import hudson.tasks.Publisher;
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -24,7 +29,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import jenkins.model.Jenkins;
 import jenkins.plugins.linkedjobs.model.TriggeredJob;
-import org.apache.tools.ant.filters.StringInputStream;
 import org.jvnet.jenkins.plugins.nodelabelparameter.Constants;
 import org.jvnet.jenkins.plugins.nodelabelparameter.LabelParameterDefinition;
 import org.jvnet.jenkins.plugins.nodelabelparameter.NodeParameterDefinition;
@@ -73,7 +77,7 @@ public class TriggeredJobsHelper {
                         List<String> agents = ((NodeParameterDefinition) pdef).getDefaultSlaves();
                         if (agents != null) {
                             for (String agent : agents) {
-                                if (agent.isEmpty() || Constants.ALL_NODES.equals(agent)) {
+                                if (agent == null || agent.isBlank() || Constants.ALL_NODES.equals(agent)) {
                                     continue;
                                 }
                                 Label label = Jenkins.get().getLabelAtom(agent);
@@ -128,77 +132,112 @@ public class TriggeredJobsHelper {
         }
 
         for (AbstractProject<?, ?> triggeringJob : projects) {
+            // this job is triggering other jobs...
+            for (BuildTriggerConfig config : getTriggerConfigs(triggeringJob)) {
+                List<AbstractProject> triggeredJobs = config.getProjectList(triggeringJob.getParent(), null);
 
-            if (!(triggeringJob instanceof Project)) {
-                continue;
-            }
-            for (Builder builder : (List<Builder>) ((Project<?, ?>) triggeringJob).getBuilders()) {
-                if (!(builder instanceof TriggerBuilder)) {
-                    continue;
-                }
-                // this job is triggering other jobs...
-                List<BlockableBuildTriggerConfig> configs = ((TriggerBuilder) builder).getConfigs();
-                for (BlockableBuildTriggerConfig config : configs) {
-
-                    List<AbstractProject> triggeredJobs = config.getProjectList(triggeringJob.getParent(), null);
-
-                    // use case one: a Parameters section
-                    for (AbstractBuildParameters parameter : config.getConfigs()) {
-                        if (parameter instanceof NodeLabelBuildParameter) {
-                            // job is triggering other jobs based on specific label
-                            // using the nodelabelparameter plugin
-                            addTriggeredJobsByLabel(
-                                    triggeredJobsByLabel,
-                                    ((NodeLabelBuildParameter) parameter).nodeLabel,
-                                    triggeredJobs,
-                                    triggeringJob);
-                        } else if (parameter instanceof PredefinedBuildParameters predefined) {
-                            // Predefined parameters can supply labels to downstream jobs.
-                            Properties p = new Properties();
-                            try (StringInputStream inputStream = new StringInputStream(predefined.getProperties())) {
-                                p.load(inputStream);
-                            } catch (IOException | IllegalArgumentException e) {
-                                LOGGER.log(
-                                        Level.WARNING,
-                                        "Skipping malformed predefined parameters in job {0}",
-                                        triggeringJob.getFullName());
-                                continue;
-                            }
-
-                            // remove all potentially unacceptable label (because of macro/token usage)
-                            Set<Object> keysSet = p.keySet();
-                            for (Iterator<Object> ite = keysSet.iterator(); ite.hasNext(); ) {
-                                String key = (String) ite.next();
-                                if (!isSupportedLabel(p.getProperty(key))) {
-                                    ite.remove();
-                                }
-                            }
-                            addTriggeredJobsByPredefinedParameters(
-                                    triggeredJobsByLabel, p, triggeredJobs, triggeringJob);
-                        }
-                    }
-
-                    // use case two: a ParameterFactories section
-                    List<AbstractBuildParameterFactory> factories = config.getConfigFactories();
-                    if (factories == null) {
-                        continue;
-                    }
-
-                    for (AbstractBuildParameterFactory factory : factories) {
-                        if (!(factory instanceof AllNodesForLabelBuildParameterFactory)) {
-                            continue;
-                        }
-
+                // use case one: a Parameters section
+                for (AbstractBuildParameters parameter : config.getConfigs()) {
+                    if (parameter instanceof NodeLabelBuildParameter) {
                         // job is triggering other jobs based on specific label
                         // using the nodelabelparameter plugin
                         addTriggeredJobsByLabel(
                                 triggeredJobsByLabel,
-                                ((AllNodesForLabelBuildParameterFactory) factory).nodeLabel,
+                                ((NodeLabelBuildParameter) parameter).nodeLabel,
                                 triggeredJobs,
                                 triggeringJob);
+                    } else if (parameter instanceof PredefinedBuildParameters predefined) {
+                        // Predefined parameters can supply labels to downstream jobs.
+                        String properties = predefined.getProperties();
+                        if (properties == null || properties.isBlank()) {
+                            continue;
+                        }
+                        Properties p = new Properties();
+                        try (StringReader reader = new StringReader(properties)) {
+                            p.load(reader);
+                        } catch (IOException | IllegalArgumentException e) {
+                            LOGGER.log(
+                                    Level.WARNING,
+                                    "Skipping malformed predefined parameters in job {0}",
+                                    triggeringJob.getFullName());
+                            continue;
+                        }
+
+                        // remove all potentially unacceptable label (because of macro/token usage)
+                        Set<Object> keysSet = p.keySet();
+                        for (Iterator<Object> ite = keysSet.iterator(); ite.hasNext(); ) {
+                            String key = (String) ite.next();
+                            if (!isSupportedLabel(p.getProperty(key))) {
+                                ite.remove();
+                            }
+                        }
+                        addTriggeredJobsByPredefinedParameters(triggeredJobsByLabel, p, triggeredJobs, triggeringJob);
                     }
                 }
+
+                // use case two: a ParameterFactories section
+                List<AbstractBuildParameterFactory> factories = config.getConfigFactories();
+                if (factories == null) {
+                    continue;
+                }
+
+                for (AbstractBuildParameterFactory factory : factories) {
+                    if (!(factory instanceof AllNodesForLabelBuildParameterFactory)) {
+                        continue;
+                    }
+
+                    // job is triggering other jobs based on specific label
+                    // using the nodelabelparameter plugin
+                    addTriggeredJobsByLabel(
+                            triggeredJobsByLabel,
+                            ((AllNodesForLabelBuildParameterFactory) factory).nodeLabel,
+                            triggeredJobs,
+                            triggeringJob);
+                }
             }
+        }
+    }
+
+    // list the trigger configurations of a job, from its build steps and its post-build actions
+    private static List<BuildTriggerConfig> getTriggerConfigs(AbstractProject<?, ?> job) {
+        List<Builder> builders = List.of();
+        if (Jenkins.get().getPlugin("matrix-project") != null && MatrixJobs.isMatrixJob(job)) {
+            if (MatrixJobs.isConfiguration(job)) {
+                // it shares the steps of its matrix job, which is scanned on its own
+                return List.of();
+            }
+            builders = MatrixJobs.getBuilders(job);
+        } else if (job instanceof Project<?, ?> project) {
+            builders = project.getBuilders();
+        }
+
+        List<BuildTriggerConfig> configs = new ArrayList<>();
+        for (Builder builder : builders) {
+            if (builder instanceof TriggerBuilder triggerBuilder) {
+                configs.addAll(triggerBuilder.getConfigs());
+            }
+        }
+        for (Publisher publisher : job.getPublishersList()) {
+            if (publisher instanceof BuildTrigger buildTrigger) {
+                configs.addAll(buildTrigger.getConfigs());
+            }
+        }
+        return configs;
+    }
+
+    // Matrix Project is an optional dependency: keep its classes out of the helper itself,
+    // so that they are only loaded when the plugin is active
+    private static class MatrixJobs {
+        static boolean isMatrixJob(AbstractProject<?, ?> job) {
+            return job instanceof MatrixProject || isConfiguration(job);
+        }
+
+        static boolean isConfiguration(AbstractProject<?, ?> job) {
+            return job instanceof MatrixConfiguration;
+        }
+
+        static List<Builder> getBuilders(AbstractProject<?, ?> job) {
+            return ((MatrixProject) job).getBuilders();
         }
     }
 
@@ -228,9 +267,11 @@ public class TriggeredJobsHelper {
                     String strParameterValue = entry.getValue().toString();
                     // is there a matching parameter in the triggered job?
                     ParameterDefinition pdef = pdproperties.getParameterDefinition(strParameterName);
-                    if (pdef != null && (pdef instanceof LabelParameterDefinition)) {
-                        // yes, and it's a Label parameter!
-                        Label label = Jenkins.get().getLabel(strParameterValue);
+                    if (pdef instanceof LabelParameterDefinition || pdef instanceof NodeParameterDefinition) {
+                        // Node parameters name an agent literally, even when its name contains spaces.
+                        Label label = pdef instanceof NodeParameterDefinition
+                                ? Jenkins.get().getLabelAtom(strParameterValue)
+                                : Jenkins.get().getLabel(strParameterValue);
                         // let's store it in our result
                         HashMap<AbstractProject<?, ?>, TriggeredJob> jobsTriggeredByCurrentLabel =
                                 triggeredJobsByLabel.get(label);
@@ -254,7 +295,7 @@ public class TriggeredJobsHelper {
     }
 
     static boolean isSupportedLabel(String strLabel) {
-        if (strLabel == null) {
+        if (strLabel == null || strLabel.isBlank()) {
             return false;
         }
         // if label contains a macro, ignore it altogether. It could be complicated, or
@@ -264,7 +305,7 @@ public class TriggeredJobsHelper {
 
         // first look for the ${...} syntax
         int start = strLabel.indexOf("${");
-        int end = strLabel.indexOf("}");
+        int end = start < 0 ? -1 : strLabel.indexOf("}", start + 2);
         if (0 <= start && start <= end) {
             return false;
         }
@@ -287,7 +328,7 @@ public class TriggeredJobsHelper {
             List<AbstractProject> triggeredJobs,
             AbstractProject<?, ?> triggeringJob) {
 
-        if (!isSupportedLabel(strLabel)) {
+        if (triggeredJobs.isEmpty() || !isSupportedLabel(strLabel)) {
             return;
         }
 
@@ -301,16 +342,14 @@ public class TriggeredJobsHelper {
         }
 
         // scan the list of all triggered jobs
-        if (triggeredJobs != null) {
-            for (AbstractProject<?, ?> triggeredJob : triggeredJobs) {
-                // and store them, associated to the triggering job and currentLabel
-                TriggeredJob triggeredJobData = jobsTriggeredByCurrentLabel.get(triggeredJob);
-                if (triggeredJobData == null) {
-                    triggeredJobData = new TriggeredJob(triggeredJob, triggeringJob);
-                    jobsTriggeredByCurrentLabel.put(triggeredJob, triggeredJobData);
-                } else {
-                    triggeredJobData.addTriggeringJob(triggeringJob);
-                }
+        for (AbstractProject<?, ?> triggeredJob : triggeredJobs) {
+            // and store them, associated to the triggering job and currentLabel
+            TriggeredJob triggeredJobData = jobsTriggeredByCurrentLabel.get(triggeredJob);
+            if (triggeredJobData == null) {
+                triggeredJobData = new TriggeredJob(triggeredJob, triggeringJob);
+                jobsTriggeredByCurrentLabel.put(triggeredJob, triggeredJobData);
+            } else {
+                triggeredJobData.addTriggeringJob(triggeringJob);
             }
         }
     }
