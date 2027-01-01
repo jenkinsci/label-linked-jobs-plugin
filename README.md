@@ -40,6 +40,7 @@ It also counts jobs that use a label through the
   - [Response](#response)
   - [Response fields](#response-fields)
 - [Contributing](#contributing)
+  - [Translations](#translations)
 - [License](#license)
 
 ## Installation
@@ -255,6 +256,34 @@ To build and try the plugin locally (JDK 21 or newer):
 mvn clean verify     # build, run the tests and the static checks
 mvn hpi:run          # start Jenkins with the plugin at http://localhost:8080/jenkins/
 ```
+
+### Translations
+
+[![Help translate](https://img.shields.io/badge/Crowdin-Help_translate-blue)](https://crowdin.jenkins.io/)
+
+Once the plugin is registered with Crowdin, contributors can:
+
+1. Visit [Jenkins Crowdin](https://crowdin.jenkins.io/).
+2. Select the Label Linked Jobs project and a target language.
+3. Submit or review translations.
+
+Approved translations are synchronized through pull requests.
+
+See the [Jenkins translation guide](https://www.jenkins.io/doc/developer/crowdin/translating-plugins/).
+
+#### Maintainer setup
+
+Before synchronization can run:
+
+1. Register the plugin with Jenkins Crowdin through the
+   [infrastructure helpdesk](https://github.com/jenkins-infra/helpdesk/issues).
+2. Set the numeric project ID in the repository Actions variable
+   `CROWDIN_PROJECT_ID`.
+3. Configure the repository Actions secret `CROWDIN_PERSONAL_TOKEN`.
+4. Ensure GitHub Actions can create translation pull requests.
+5. Run the Crowdin workflow manually on the default branch.
+
+See the [Crowdin integration guide](https://www.jenkins.io/doc/developer/crowdin/crowdin-integration/).
 
 ## License
 
