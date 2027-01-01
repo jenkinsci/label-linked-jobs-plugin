@@ -37,6 +37,15 @@ import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 public class ComputerLinkedJobsActionTest {
 
     @Test
+    void agentLinkedJobsPageHasAnAgentSpecificTitle(JenkinsRule j) throws Exception {
+        DumbSlave agent = j.createSlave("agent", "linux", null);
+        try (var client = j.createWebClient()) {
+            var page = client.getPage(agent, "linkedjobs");
+            assertTrue(page.getTitleText().contains("agent Linked Jobs"));
+        }
+    }
+
+    @Test
     void linkedJobsIsEmptyOnceTheAgentIsDeleted(JenkinsRule j) throws Exception {
         DumbSlave agent = j.createSlave("agent", "linux", null);
         FreeStyleProject job = j.createFreeStyleProject();

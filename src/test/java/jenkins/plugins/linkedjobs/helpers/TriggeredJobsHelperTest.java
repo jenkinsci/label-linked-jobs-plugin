@@ -75,6 +75,18 @@ public class TriggeredJobsHelperTest {
     }
 
     @Test
+    void preservesUnicodeInPredefinedLabelParameters(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        target.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "default")));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new PredefinedBuildParameters("LABEL=café-linux"))));
+
+        assertEquals(List.of(source), triggeringJobs(j, "café-linux", target));
+    }
+
+    @Test
     void ignoresBlankDefaultLabelParameters(JenkinsRule j) throws Exception {
         FreeStyleProject job = j.createFreeStyleProject("blank-label");
         job.addProperty(new ParametersDefinitionProperty(new LabelParameterDefinition("LABEL", "", "")));
@@ -179,6 +191,28 @@ public class TriggeredJobsHelperTest {
                         new PredefinedBuildParameters("NODE=linux"))));
 
         assertEquals(List.of(source), triggeringJobs(j, "linux", target));
+    }
+
+    @Test
+    void findsPredefinedNodeParameterAsALiteralAgentName(JenkinsRule j) throws Exception {
+        FreeStyleProject target = j.createFreeStyleProject("target");
+        List<String> agents = List.of("agent one");
+        target.addProperty(new ParametersDefinitionProperty(new NodeParameterDefinition(
+                "NODE", "", agents, agents, "multiSelectionDisallowed", new AllNodeEligibility())));
+        FreeStyleProject source = j.createFreeStyleProject("source");
+        source.getPublishersList()
+                .add(new BuildTrigger(new BuildTriggerConfig(
+                        target.getName(), ResultCondition.SUCCESS, new PredefinedBuildParameters("NODE=agent one"))));
+
+        HashMap<Label, HashMap<AbstractProject<?, ?>, TriggeredJob>> triggeredJobs = new HashMap<>();
+        TriggeredJobsHelper.populateTriggeredJobs(triggeredJobs);
+
+        assertEquals(
+                List.of(source),
+                triggeredJobs
+                        .get(j.jenkins.getLabelAtom("agent one"))
+                        .get(target)
+                        .getTriggeringJobs());
     }
 
     @Test

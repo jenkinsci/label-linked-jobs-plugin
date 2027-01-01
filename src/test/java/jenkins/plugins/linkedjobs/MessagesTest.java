@@ -69,7 +69,7 @@ public class MessagesTest {
             assertFalse(text.contains("{") || text.contains("}"), m.getName() + " has an unfilled argument: " + text);
             checked.add(m.getName());
         }
-        assertEquals(8, checked.size(), "messages checked: " + checked);
+        assertEquals(9, checked.size(), "messages checked: " + checked);
     }
 
     @Test
@@ -86,5 +86,6 @@ public class MessagesTest {
         assertEquals(
                 "Choose how the Linked Jobs pages and the Labels Dashboard list jobs.",
                 Messages.LabelLinkedJobsManagement_Description());
+        assertEquals("agent Linked Jobs", Messages.ComputerLinkedJobsAction_Title("agent"));
     }
 }
