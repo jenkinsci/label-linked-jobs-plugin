@@ -215,6 +215,14 @@ public class LabelDashboardAction implements RootAction {
             nodesSelfLabels.add(node.getSelfLabel());
         }
 
+        // Keep configured labels even when no enabled job uses them.
+        listNodeLabels(data, nodesSelfLabels, tmpResult, Jenkins.get());
+        for (Node node : Jenkins.get().getNodes()) {
+            listNodeLabels(data, nodesSelfLabels, tmpResult, node);
+        }
+        listCloudTemplateLabels(data, nodesSelfLabels, tmpResult);
+        Set<LabelAtom> configuredLabels = new HashSet<>(tmpResult.keySet());
+
         // This loop is directly inspired from hudson.model.Label.getTiedJobs()
         // List all LabelAtom used by all jobs, except nodes self labels that are
         // processed in getNodesData()
@@ -271,22 +279,14 @@ public class LabelDashboardAction implements RootAction {
             }
         }
 
-        // list all LabelAtom defined by all nodes, including Jenkins master node,
-        // but ignore nodes' self labels. See listNodeLabels()
-        listNodeLabels(data, nodesSelfLabels, tmpResult, Jenkins.get());
-        for (Node node : Jenkins.get().getNodes()) {
-            listNodeLabels(data, nodesSelfLabels, tmpResult, node);
-        }
-
-        // list all available labels defined by all clouds' templates.
-        listCloudTemplateLabels(data, nodesSelfLabels, tmpResult);
-
-        ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>();
-        result.addAll(tmpResult.values());
         if (getEnabledOnly()) {
-            result.forEach(LabelAtomData::removeDisabledJobs);
-            result.forEach(LabelAtomData::removeDisabledTriggerSources);
+            tmpResult.values().forEach(LabelAtomData::removeDisabledJobs);
+            tmpResult.values().forEach(LabelAtomData::removeDisabledTriggerSources);
+            tmpResult
+                    .entrySet()
+                    .removeIf(entry -> entry.getValue().isEmpty() && !configuredLabels.contains(entry.getKey()));
         }
+        ArrayList<LabelAtomData> result = new ArrayList<LabelAtomData>(tmpResult.values());
         // sort labels alphabetically by name
         Collections.sort(result);
         return result;

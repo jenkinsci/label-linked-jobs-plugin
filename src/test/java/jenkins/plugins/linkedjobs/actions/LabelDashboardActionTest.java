@@ -23,6 +23,7 @@
 package jenkins.plugins.linkedjobs.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -446,6 +447,30 @@ class LabelDashboardActionTest {
         assertEquals("linux", label.getString("label"));
         assertEquals(1, label.getInt("jobsCount"));
         assertEquals(1, label.getInt("triggeredJobsCount"));
+    }
+
+    @Test
+    void enabledOnlyOmitsLabelsUsedOnlyByDisabledJobs(JenkinsRule j) throws Exception {
+        j.createSlave("agent", "configured", null);
+        var disabled = j.createFreeStyleProject("disabled");
+        disabled.setAssignedLabel(Label.get("disabled-only"));
+        disabled.disable();
+        var configured = j.createFreeStyleProject("configured-job");
+        configured.setAssignedLabel(Label.get("configured"));
+        configured.disable();
+
+        var all = j.getJSON("labelsdashboard/api/json")
+                .getJSONObject()
+                .getJSONArray("labels")
+                .toString();
+        var filtered = j.getJSON("labelsdashboard/api/json?enabledOnly=true")
+                .getJSONObject()
+                .getJSONArray("labels")
+                .toString();
+
+        assertTrue(all.contains("disabled-only"));
+        assertFalse(filtered.contains("disabled-only"));
+        assertTrue(filtered.contains("configured"));
     }
 
     @Test
