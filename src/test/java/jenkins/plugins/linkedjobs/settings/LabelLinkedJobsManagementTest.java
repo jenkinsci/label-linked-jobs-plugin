@@ -135,6 +135,23 @@ public class LabelLinkedJobsManagementTest {
     }
 
     @Test
+    void incompleteSubmissionPreservesSettings() throws Exception {
+        GlobalSettings settings = GlobalSettings.get();
+        settings.save();
+        JenkinsRule.WebClient wc = j.createWebClient().login("manager");
+        HtmlForm form = wc.goTo("label-linked-jobs").getFormByName("config");
+        form.<HtmlCheckBoxInput>getInputByName("_.detailedView").setChecked(false);
+        form.getInputByName("_.showLabellessJobs").remove();
+
+        FailingHttpStatusCodeException error = assertThrows(FailingHttpStatusCodeException.class, () -> j.submit(form));
+        assertEquals(HttpURLConnection.HTTP_INTERNAL_ERROR, error.getStatusCode());
+        assertTrue(settings.getDetailedView());
+        HtmlForm reopened = wc.goTo("label-linked-jobs").getFormByName("config");
+        assertTrue(reopened.<HtmlCheckBoxInput>getInputByName("_.detailedView").isChecked());
+        assertTrue(new GlobalSettings().getDetailedView());
+    }
+
+    @Test
     void systemReadSeesTheSettingsReadOnly() throws Exception {
         HtmlPage page = j.createWebClient().login("reader").goTo("label-linked-jobs");
         assertNotNull(page.getFormByName("config"));

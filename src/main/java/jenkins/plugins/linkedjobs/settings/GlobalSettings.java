@@ -97,14 +97,15 @@ public class GlobalSettings extends GlobalConfiguration {
 
     @Override
     public boolean configure(StaplerRequest2 req, JSONObject formData) throws FormException {
-        // To persist global configuration information,
-        // set that to properties and call save().
-        detailedView = formData.getBoolean("detailedView");
-        dashboardOrphanedJobsDetailedView = formData.getBoolean("dashboardOrphanedJobsDetailedView");
-        showSingleNodeJobs = formData.getBoolean("showSingleNodeJobs");
-        showLabellessJobs = formData.getBoolean("showLabellessJobs");
+        boolean detailedView = formData.getBoolean("detailedView");
+        boolean dashboardOrphanedJobsDetailedView = formData.getBoolean("dashboardOrphanedJobsDetailedView");
+        boolean showSingleNodeJobs = formData.getBoolean("showSingleNodeJobs");
+        boolean showLabellessJobs = formData.getBoolean("showLabellessJobs");
 
-        // save this instance members to the plugin configuration file
+        this.detailedView = detailedView;
+        this.dashboardOrphanedJobsDetailedView = dashboardOrphanedJobsDetailedView;
+        this.showSingleNodeJobs = showSingleNodeJobs;
+        this.showLabellessJobs = showLabellessJobs;
         save();
         return super.configure(req, formData);
     }
